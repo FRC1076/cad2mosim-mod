@@ -37,14 +37,14 @@ Built by FRC Team 1076, Pioneer Robotics: PiHi Samurai.
 
 It writes three files:
 
-- `MyRobot.dae`: the model
+- `MyRobot.fbx`: the model
 - `MECHANISMS.md`: a table to keep open while you set up joints
 - `mechanisms.json`: the same numbers, plus pivot positions and centers of mass
 
 ## Bring it into MoSim's project
 
 1. Make your modpack with **Tools > Modding > Create Modpack Folder**, as [their docs](https://docs.mosimulator.com/modding/getting-started/foldersetup) describe.
-2. Copy `MyRobot.dae` into your robot's folder, and wait for Unity to import it.
+2. Copy `MyRobot.fbx` into your robot's folder, and wait for Unity to import it.
 3. Open the empty robot prefab, drag the model in, right-click it and choose **Unpack Completely**.
 4. For each row in `MECHANISMS.md`, add a `GenericJoint` to the object with that name. Never move its `_pivot` parent. The object starts at 0, which is the pose you exported, and moves on the axis in the table.
 5. Carry on with colliders, rollers and the robot script from their docs.

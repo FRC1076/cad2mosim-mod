@@ -8,7 +8,7 @@ Read `README.md`, then `docs/findings.md`, then `src/cad2mosim_mod/convert.py`.
 
 - **Model files only.** Never write or ship Unity scripts for users, and never copy, include or adapt anything from MoSimulator-Public or MoSimBuilder. MoSimulator-Public has a proprietary license: use it only to make robot mods, and never extract models from it. Work outside robot mods needs their written approval.
 - `tests/unity/ModelCheck.cs` is a test. It uses only Unity's own API, and it must stay that way.
-- **No team CAD in git:** no exports, `.dae` files, Onshape URLs or document IDs.
+- **No team CAD in git:** no exports, `.fbx` files, Onshape URLs or document IDs.
 - **Don't invent Unity or MoSim behavior.** Check it in their docs or a real Unity run, and record it in `docs/findings.md`.
 - **Unity is pinned to 2023.2.22f1,** the version MoSim's project uses. Don't open their project in a newer one.
 - cad2ascope is used from its pinned release. `convert.py` calls its Python functions, so run every test when the pin changes.

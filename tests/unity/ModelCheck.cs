@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Checks a cad2mosim-mod model after Unity imports it, using only Unity's own API (no MoSim code).
 // Copy into any Unity project's Assets/<folder>/Editor, then run Unity in batch mode with
-//   -executeMethod Cad2MosimModTest.ModelCheck.Run -checkModel <Assets/...dae> -checkOut <folder>
-// It writes check.json (every object's name, parent, local pose, world bounds, materials) and pictures.
+//   -executeMethod Cad2MosimModTest.ModelCheck.Run -checkModel <Assets/...fbx> -checkOut <folder>
+// It writes check.json (every object's name, parent, local pose, world bounds, materials), pictures, and joints.txt: each
+// mechanism on a real physics joint with one free axis, driven partway into its limits.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -31,6 +32,7 @@ namespace Cad2MosimModTest
             try
             {
                 Check(Arg("-checkModel"), Arg("-checkOut"));
+                Joints(Arg("-checkModel"), Arg("-checkOut"));
                 EditorApplication.Exit(0);
             }
             catch (Exception e)
@@ -73,6 +75,82 @@ namespace Cad2MosimModTest
             Pose(go, "climber", Quaternion.Euler(90, 0, 0), Vector3.zero);
             Shot(go, Path.Combine(outFolder, "moved.png"));
             UnityEngine.Object.DestroyImmediate(go);
+        }
+
+        [Serializable] class Sheet { public Mechanism[] mechanisms; }
+        [Serializable] class Mechanism { public string name; public string motion; public string axis; public string parent; public float[] limits; }
+
+        class Driven { public Mechanism m; public Transform t; public ConfigurableJoint joint; public float target; public Vector3 axis; }
+
+        // The setup MoSim's "Generic Joints" page describes: a Rigidbody and a ConfigurableJoint on the object, connected to what
+        // it rides on, every axis locked but one. The position is read from the object's own localPosition or localRotation.
+        static void Joints(string model, string outFolder)
+        {
+            var sheet = JsonUtility.FromJson<Sheet>(File.ReadAllText(Path.Combine(Path.GetDirectoryName(model), "mechanisms.json")));
+            var root = UnityEngine.Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(model));
+            root.AddComponent<Rigidbody>().isKinematic = true;
+            var bodies = new Dictionary<string, Rigidbody> { ["Drive"] = root.GetComponent<Rigidbody>() };
+            var driven = new List<Driven>();
+            foreach (var m in sheet.mechanisms)
+            {
+                var t = root.GetComponentsInChildren<Transform>(true).First(x => x.name == m.name && x.parent.name == m.name + "_pivot");
+                var body = t.gameObject.AddComponent<Rigidbody>();
+                body.useGravity = false;
+                body.mass = 5;
+                body.automaticCenterOfMass = false;
+                body.automaticInertiaTensor = false;
+                body.inertiaTensor = Vector3.one * 0.5f;
+                var joint = t.gameObject.AddComponent<ConfigurableJoint>();
+                joint.connectedBody = bodies[m.parent];
+                joint.xMotion = joint.yMotion = joint.zMotion = ConfigurableJointMotion.Locked;
+                joint.angularXMotion = joint.angularYMotion = joint.angularZMotion = ConfigurableJointMotion.Locked;
+                var drive = new JointDrive { positionDamper = 1e5f, maximumForce = float.MaxValue };
+                bool slides = m.motion == "slides";
+                if (slides) { joint.yMotion = ConfigurableJointMotion.Free; joint.yDrive = drive; }
+                else if (m.axis == "Y") { joint.angularYMotion = ConfigurableJointMotion.Free; joint.angularYZDrive = drive; }
+                else { joint.angularXMotion = ConfigurableJointMotion.Free; joint.angularXDrive = drive; }
+                float target = slides ? 6 : 45; // inches or degrees
+                if (m.limits != null && m.limits.Length == 2) target = m.limits[1] * (slides ? 0.9f : 0.4f);
+                bodies[m.name] = body;
+                driven.Add(new Driven { m = m, t = t, joint = joint, target = target, axis = m.axis == "X" ? Vector3.right : Vector3.up });
+            }
+
+            float Now(Driven d)
+            {
+                if (d.m.motion == "slides") return d.t.localPosition.y / 0.0254f;
+                d.t.localRotation.ToAngleAxis(out float angle, out Vector3 axis);
+                return Mathf.DeltaAngle(0, angle * Vector3.Dot(axis, d.axis));
+            }
+
+            var mode = Physics.simulationMode; // Unity saves this in the project's settings, so put it back after
+            Physics.simulationMode = SimulationMode.Script;
+            Physics.SyncTransforms();
+            for (int step = 0; step < 400; step++)
+            {
+                foreach (var d in driven)
+                {
+                    float error = d.target - Now(d);
+                    if (d.m.motion == "slides") d.joint.targetVelocity = Vector3.up * (-error * 0.0254f * 3);
+                    else d.joint.targetAngularVelocity = d.axis * (error * Mathf.Deg2Rad * 3);
+                }
+                Physics.Simulate(0.02f);
+            }
+            Physics.simulationMode = mode;
+            var lines = new StringBuilder();
+            foreach (var d in driven)
+            {
+                bool slides = d.m.motion == "slides";
+                float drift = slides ? new Vector2(d.t.localPosition.x, d.t.localPosition.z).magnitude : d.t.localPosition.magnitude;
+                float twist = slides ? Quaternion.Angle(Quaternion.identity, d.t.localRotation)
+                                     : Vector3.Angle(d.t.localRotation * d.axis, d.axis);
+                float now = Now(d);
+                bool ok = Mathf.Abs(now - d.target) < (slides ? 0.1f : 0.5f) && drift < 0.002f && twist < 0.5f;
+                lines.AppendLine(string.Format(CultureInfo.InvariantCulture, "{0} {1}: target {2:F1}, reached {3:F2} {4}; off its axis by {5:F2} mm, {6:F2} deg",
+                    ok ? "OK  " : "FAIL", d.m.name, d.target, now, slides ? "in" : "deg", drift * 1000, twist));
+            }
+            File.WriteAllText(Path.Combine(outFolder, "joints.txt"), lines.ToString());
+            Shot(root, Path.Combine(outFolder, "joints.png"));
+            UnityEngine.Object.DestroyImmediate(root);
         }
 
         static void Pose(GameObject root, string name, Quaternion turn, Vector3 move)

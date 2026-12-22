@@ -39,7 +39,7 @@ from cad2ascope.meshes import GroupMesh, Part, heights_in_frame, place_groups
 from cad2ascope.reduce import reduce_groups
 
 from cad2mosim_mod import __version__
-from cad2mosim_mod.dae import Mesh, Node, Surface, write
+from cad2mosim_mod.fbx import Mesh, Node, Surface, write
 
 # WPILib (+X front, +Y left, +Z up, right-handed) -> Unity (+X right, +Y up, +Z front, left-handed).
 TO_UNITY = np.array([[0, -1, 0, 0], [0, 0, 1, 0], [1, 0, 0, 0], [0, 0, 0, 1]], dtype=float)
@@ -206,7 +206,7 @@ def _round(values, digits: int = 4) -> list[float]:
 def convert(
     export_path: Path, out: Path, name: str = "", config: Path | None = None, triangles: int | None = None
 ) -> Result:
-    """Write ``out``/<name>.dae, mechanisms.json and MECHANISMS.md. Raises CadError for what a student must fix."""
+    """Write ``out``/<name>.fbx, mechanisms.json and MECHANISMS.md. Raises CadError for what a student must fix."""
     with tempfile.TemporaryDirectory() as tmp, load_export(export_path) as export:
         if config is None:
             config = Path(tmp) / "advantagescope.yaml"
@@ -271,7 +271,7 @@ def convert(
         )
 
     out.mkdir(parents=True, exist_ok=True)
-    model_path = out / f"{name}.dae"
+    model_path = out / f"{name}.fbx"
     write(root, model_path)
     base_mass = masses[0]
     base_model = drive.children[0]

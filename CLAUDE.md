@@ -14,4 +14,6 @@ Read `README.md`, then `docs/findings.md`, then `src/cad2mosim_mod/convert.py`.
 - cad2ascope is used from its pinned release. `convert.py` calls its Python functions, so run every test when the pin changes.
 - Work on a branch and wait for Bill's review. Don't merge, tag, push or publish without being told to.
 
+The web page is `web/`, `src/cad2mosim_mod/web.py` and `scripts/build-web.py`; read `docs/web-page.md` first. Its look, `theme.css` and `fonts/`, comes from cad2ascope's pinned release. Change it there, not here.
+
 `uv run pytest` and `uv run ruff check .` must pass.

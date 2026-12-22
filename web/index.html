@@ -1,0 +1,146 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<!-- theme.css and fonts/ come from cad2ascope's pinned release when scripts/build-web.py builds the site. -->
+<html lang="en" data-tool="mosim">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>cad2mosim-mod: Onshape robot to a MoSim mod</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="theme.css">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="cover">
+    <nav aria-label="cad2 tools">
+      <a href="https://cad2ascope.pages.dev">cad2ascope</a>
+      <a href="https://frc1076.github.io/cad2yaps/">cad2yaps</a>
+      <a href="./" aria-current="page">cad2mosim-mod</a>
+    </nav>
+    <div class="spread" id="cover">
+      <div class="words">
+        <h1>cad2<br>mosim<br>-mod</h1>
+        <p>Turn your Onshape robot into a jointed model for a MoSimulator robot mod.</p>
+        <button type="button" id="back" hidden>Back to the result</button>
+      </div>
+      <figure><img src="cover.svg" alt="" width="640" height="482"></figure>
+    </div>
+  </header>
+
+  <main>
+    <div class="page" id="inputs">
+      <section class="step first">
+        <div class="number" aria-hidden="true">1</div>
+        <div class="words">
+          <h2>Export from Onshape</h2>
+          <p>Right-click the robot's assembly tab and choose Export. Match the three settings in the picture, then bring the zip here. The robot needs a mate connector named <code>ascope_origin</code>. <a href="https://github.com/FRC1076/cad2mosim-mod#use-it" target="_blank" rel="noopener">How to get the robot ready</a></p>
+          <label class="drop" id="drop">
+            <input type="file" id="zip-file" accept=".zip">
+            <span id="drop-text">Drop the export zip here, or choose it</span>
+          </label>
+          <p class="small">No export handy? <button type="button" class="text" id="sample">Try a small sample robot</button></p>
+        </div>
+        <div class="panel">
+          <dl class="export-dialog"><dt>Format</dt><dd>URDF</dd><dt>Meshes</dt><dd>GLTF</dd><dt>Resolution</dt><dd>Coarse</dd></dl>
+        </div>
+      </section>
+
+      <section class="step">
+        <div class="number" aria-hidden="true">2</div>
+        <div class="words wide">
+          <h2>Check what moves</h2>
+          <p>Every mate whose name starts with <code>j_</code> becomes a joint. If one is missing or wrong, fix it in Onshape and export again.</p>
+          <p id="inspect-status" role="status">Your robot's joints will be listed here.</p>
+          <div id="joints" hidden></div>
+        </div>
+      </section>
+
+      <section class="step">
+        <div class="number" aria-hidden="true">3</div>
+        <div class="words">
+          <h2>Name it and set its size</h2>
+          <label class="field">Robot name
+            <input type="text" id="name" maxlength="60" autocomplete="off">
+            <small>The model's name in Unity.</small>
+          </label>
+          <p>More triangles look smoother and run slower. MoSim's docs say to stay under 1 million.</p>
+          <details>
+            <summary>Use a cad2ascope config</summary>
+            <label class="field">Robot config
+              <input type="file" id="config-file" accept=".yaml,.yml">
+              <small>If your robot already has an <code>advantagescope.yaml</code>, for example to leave parts out.</small>
+            </label>
+            <button type="button" id="config-clear" hidden>Remove the config</button>
+          </details>
+        </div>
+        <div class="panel">
+          <label for="triangles">Triangles in the whole robot, about</label>
+          <input type="number" id="triangles" min="10000" max="1000000" step="1" inputmode="numeric" value="300000">
+        </div>
+      </section>
+    </div>
+
+    <button class="go" id="build" type="button" disabled>Build the model <small id="build-hint">Choose an export zip first.</small></button>
+
+    <section class="page" id="progress" hidden>
+      <div class="working">
+        <p class="stage" id="stage" role="status"></p>
+        <progress aria-label="Building"></progress>
+        <p id="elapsed"></p>
+      </div>
+    </section>
+
+    <section class="page" id="error" role="alert" hidden>
+      <div class="stopped"><div>
+        <h2>That didn't work</h2>
+        <p class="message" id="error-text"></p>
+      </div></div>
+    </section>
+
+    <div class="page" id="result" hidden>
+      <section class="band">
+        <div class="spread">
+          <div class="words">
+            <h2 id="result-title" tabindex="-1"></h2>
+            <ul id="facts"></ul>
+            <div class="actions">
+              <a class="button main" id="download">Download the model (zip)</a>
+              <button type="button" id="again">Change the settings</button>
+            </div>
+          </div>
+          <figure><img class="picture" id="picture" width="960" height="720" alt=""></figure>
+        </div>
+      </section>
+      <section class="step first">
+        <div class="words">
+          <h2>Bring it into MoSim's project</h2>
+          <ol class="steps">
+            <li>Make your modpack with <b>Tools &gt; Modding &gt; Create Modpack Folder</b>. <a href="https://docs.mosimulator.com/modding/getting-started/foldersetup" target="_blank" rel="noopener">MoSim's directions</a></li>
+            <li>Unzip the download. Copy <code id="model-file"></code> into your robot's folder, and wait for Unity to import it.</li>
+            <li>Open the empty robot prefab, drag the model in, right-click it and choose <b>Unpack Completely</b>.</li>
+            <li>For each joint in the table, add a <code>GenericJoint</code> to the object with that name. Never move its <code>_pivot</code> parent.</li>
+            <li>Add the drivetrain, colliders, rollers and robot script from <a href="https://docs.mosimulator.com/modding/intro" target="_blank" rel="noopener">MoSim's docs</a>.</li>
+          </ol>
+          <p>The model holds your team's CAD, and publishing a mod shares it with everyone. Ask the team first.</p>
+        </div>
+        <div class="words wide">
+          <h2>The joints to set up</h2>
+          <p>At 0, each one is where Onshape had it when you exported. The download has this table too, in <code>MECHANISMS.md</code>.</p>
+          <div id="made"></div>
+          <details id="notes-box">
+            <summary id="notes-title"></summary>
+            <ul id="notes"></ul>
+          </details>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="foot">
+    <span>Your CAD stays in this browser. Nothing is uploaded.</span>
+    <span><span id="version"></span> Made with <a href="https://github.com/FRC1076/cad2ascope">cad2ascope</a> and <a href="https://pyodide.org">Pyodide</a>. <a href="licenses.txt">Licenses</a></span>
+    <p>cad2mosim-mod was built by FRC Team 1076 PiHi Samurai using <a href="https://claude.com/claude-code">Claude Code</a>. It is released under a <a href="https://github.com/FRC1076/cad2mosim-mod/blob/main/LICENSE">GPL-3.0 license</a>, and is free for any team to use. Please don't use cad2mosim-mod if you're uncomfortable using tools built with AI assistance.</p>
+  </footer>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

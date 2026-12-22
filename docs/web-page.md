@@ -1,0 +1,37 @@
+# The web page
+
+The page does what the command does, inside the browser. Your CAD is never uploaded.
+
+1. Drop the export zip on the page.
+2. **Check what moves** shows each joint's name, axis and limits. If one is missing or wrong, fix it in Onshape and export again.
+3. Name the robot, and change the number of triangles if you need to.
+4. Click **Build the model**. A full robot can take a minute or two. Keep the tab open.
+5. Download the zip. It holds the `.fbx` model, `MECHANISMS.md`, `mechanisms.json` and a `README.txt` with the steps for MoSim's project.
+
+## Run it yourself
+
+You need [uv](https://docs.astral.sh/uv/), git, and a C++ compiler for the first build. Build the site from this repo:
+
+```bash
+uv run python scripts/build-web.py
+```
+
+The first build takes several minutes, because it compiles one library for the browser. To skip that next time, keep a copy of `_site/wheels/fast_simplification-….whl` and pass it with `--fs-wheel`. Then serve the site:
+
+```bash
+python3 -m http.server 8770 --bind 127.0.0.1 --directory _site
+```
+
+Open <http://localhost:8770>. Opening `index.html` as a file doesn't work, because browsers block Python that way.
+
+## Publish it (maintainers)
+
+GitHub Pages serves the site. A maintainer turns it on once, under **Settings > Pages > Source: GitHub Actions**. Then run **Actions > Web page > Run workflow** on `main`. It builds the site, tests it, and publishes it to `https://frc1076.github.io/cad2mosim-mod/`. Nothing is published until someone runs it.
+
+## Change it
+
+- The look that the cad2 tools share, `theme.css` and `fonts/`, comes from cad2ascope at the tag pinned in `pyproject.toml`. What only this page needs is in `web/style.css`.
+- `web/cover.svg` is placeholder art, drawn by a program. A student's drawing can replace it.
+- `web/app.js` is the page, and finds elements by `id`. `web/worker.js` and `web/python.js` run Python and never touch the page.
+- `src/cad2mosim_mod/web.py` is what they call. It draws the picture with a private function of cad2ascope, `_turntable`, so run every test when the pin changes.
+- To see a change without rebuilding, copy the changed file from `web/` into `_site/` and reload.

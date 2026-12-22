@@ -1,56 +1,56 @@
-# cad2mosim
+# cad2mosim-mod
 
-Bring an Onshape robot into [MoSim Builder](https://github.com/masonmm3/MoSimBuilder), the Unity-based FRC robot simulator, with its moving mechanisms in the right places.
+Turn an Onshape robot into a jointed 3D model for a [MoSimulator](https://mosimulator.com) robot mod.
 
-The pipeline has two halves:
+It reads the zip Onshape exports and writes model files only: no Unity scripts, and no MoSim code. You bring the model into [MoSim's modding project](https://docs.mosimulator.com/modding/intro) and finish the robot there.
 
-1. **cad2ascope** ([FRC1076/cad2ascope](https://github.com/FRC1076/cad2ascope), BSD-3) reads the Onshape URDF export. It finds the moving mechanisms (`j_` mates), puts the robot in the WPILib frame, and reduces the meshes.
-2. **cad2mosim** (this repo, GPL-3.0) turns that into MoSim Builder parts. It writes one Collada (`.dae`) model per mechanism, with its origin at the joint, and Unity editor scripts that build the robot prefab with MoSim's own `BuildElevator`, `BuildArm` and `BuildAssembly` components.
+It does the parts of [model prep](https://docs.mosimulator.com/modding/getting-started/model-prep) and [robot setup](https://docs.mosimulator.com/modding/getting-started/initialsetup) that are the same work for every robot:
 
-Status: **early.** The converter (`src/cad2mosim/`) and the Unity builder (`unity/Editor/Cad2MosimRobotBuilder.cs`) have built one elevator robot in a headless Unity 2023.2.22f1 run. Nobody has pressed Play yet. See [docs/findings.md](docs/findings.md).
+- reduces the CAD to about 300,000 triangles, with no Blender
+- sorts the parts into `Drive` and one object per mechanism, each with a `Model` inside
+- puts each mechanism's pivot on its joint, with the axis MoSim's docs ask for: X for arms, Y for elevators and turrets
+- keeps mechanisms nested, so an elevator on an arm moves with the arm
+- keeps parts separate, so MoSim's collider and roller tools can work on them, and lets repeated parts share one mesh
+- lists every mechanism's axis, limits and weight in `MECHANISMS.md`
+
+You still do these in MoSim's project: the drivetrain, colliders, rollers, game pieces, tuning, and the robot's C# script.
+
+Status: **early.** See [docs/findings.md](docs/findings.md) for what has been checked. For MoSim Builder, the older and simpler tool, use [cad2mosim](https://github.com/FRC1076/cad2mosim).
 
 Built by FRC Team 1076, Pioneer Robotics: PiHi Samurai.
 
-## In the browser
+## Use it
 
-The web page does the conversion in one step: drop in the zip Onshape exports, and download a zip for MoSim Builder. It all runs in the browser, so the CAD isn't uploaded and nothing needs installing except MoSim Builder itself. **[Directions](docs/web-page.md)** cover the export, the page, and building the robot in Unity.
-
-The page isn't published yet. To run it on your own computer, see [Run the page yourself](docs/web-page.md#run-the-page-yourself).
-
-## Try it (elevator robots)
-
-This is the same conversion from the command line.
-
-You need a MoSimBuilder working copy and Unity **2023.2.22f1**, the version MoSimBuilder pins. Don't open MoSimBuilder in a newer Unity: it would upgrade the project.
-
-1. Convert the cad2ascope robot folder to MoSim parts:
+1. **Get the robot ready in Onshape.** It needs a mate connector named `ascope_origin` at the center of the frame, on the floor: X (red) to the front, Y (green) to the left, Z (blue) up. Every mate that moves needs a name starting with `j_`, such as `j_arm`, and limits if it has any.
+2. **Export it.** Right-click the assembly's tab and choose **Export**. Pick **URDF**, geometry **GLTF** and resolution **Coarse**. Leave **Export rigid subassemblies as a single link** off.
+3. **Convert it.** You need [uv](https://docs.astral.sh/uv/). From this folder:
 
    ```bash
-   uv run cad2mosim <cad2ascope robot folder> <out folder>
+   uv run cad2mosim-mod "export.zip" out/MyRobot --name MyRobot
    ```
 
-2. Copy our Unity script into MoSimBuilder. It goes in `Assets/cad2mosim/`, so none of MoSim's own files change:
+| Option | What it does |
+| --- | --- |
+| `--name` | The robot's name in Unity |
+| `--config` | This robot's cad2ascope config file, for example to leave parts out |
+| `--triangles` | About how many triangles to allow. MoSim's docs say to stay under 1 million |
 
-   ```bash
-   uv run tools/install_into_mosim.py <MoSimBuilder folder>
-   ```
+It writes three files:
 
-3. Build the robot prefab, headless:
+- `MyRobot.dae`: the model
+- `MECHANISMS.md`: a table to keep open while you set up joints
+- `mechanisms.json`: the same numbers, plus pivot positions and centers of mass
 
-   ```bash
-   PATH=/Library/Developer/CommandLineTools/usr/bin:$PATH ~/.unity/bin/unity run <MoSimBuilder folder> -- -executeMethod Cad2Mosim.Cad2MosimRobotBuilder.BuildFromCommandLine -cad2mosimInput <out folder> -cad2mosimRobot MyRobot -cad2mosimReport report.txt
-   ```
+## Bring it into MoSim's project
 
-   The `PATH=` part works around a git problem in Unity 2023.2 on Apple-silicon Macs (see [docs/findings.md](docs/findings.md)). The first run imports the whole project and takes several minutes.
+1. Make your modpack with **Tools > Modding > Create Modpack Folder**, as [their docs](https://docs.mosimulator.com/modding/getting-started/foldersetup) describe.
+2. Copy `MyRobot.dae` into your robot's folder, and wait for Unity to import it.
+3. Open the empty robot prefab, drag the model in, right-click it and choose **Unpack Completely**.
+4. For each row in `MECHANISMS.md`, add a `GenericJoint` to the object with that name. Never move its `_pivot` parent. The object starts at 0, which is the pose you exported, and moves on the axis in the table.
+5. Carry on with colliders, rollers and the robot script from their docs.
 
-   Or open MoSimBuilder in the Editor and use the menu **cad2mosim > Build Robot From Folder...**
-
-   This copies the `.dae` files into `Assets/Resources/Parts/Assembly` as `MyRobot_base.dae` and so on, and writes `Assets/Resources/Robots/Rebuilt/MyRobot.prefab`: a `BuildFrame` drivetrain (generated and saved, ready to drive), the CAD base, and one `BuildElevator` per elevator with its CAD part riding `Stage1`. Each CAD color gets a URP Lit material in `Assets/cad2mosim/Generated/MyRobot/`. The report lists the hierarchy and where every part ended up, then reads the saved prefab back to check the drivetrain and that every renderer uses URP.
-
-4. In the Editor, open the field scene, pick **MyRobot** in the GameManager, and press Play. Drive with W/A/S/D and turn with J/L. Keys 1, 2 and 3 (or B, X and Y on a controller) send the elevator to stow, middle and high. On a Mac, connect an Xbox controller over Bluetooth: a wired one isn't recognized yet.
-
-The robot files contain team CAD. Never commit them here or push them to MoSimBuilder.
+The model holds your team's CAD. Don't commit it here. Publishing a mod shares it with everyone, and [MoSim's license](https://github.com/MoSimulator/MoSimulator-Public/blob/main/LICENSE) lets them use mods in promotion, so ask the team first.
 
 ## License
 
-GPL-3.0, because the Unity scripts build on MoSimBuilder's GPL-3.0 classes. See [LICENSE](LICENSE). cad2ascope stays BSD-3, and this repo uses it only through its published output files, never by copying its code.
+GPL-3.0, carried over from cad2mosim. The model files it writes are yours. cad2ascope is BSD-3.

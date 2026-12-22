@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""A small made-up robot in the layout Onshape exports: the tests' robot, and the web page's "small sample robot".
+"""A small made-up robot in the layout Onshape exports.
 
-An elevator (j_elevator, 1.2 m) sits on a square chassis. An arm (j_arm) turns on its carriage, and a flap (j_flap)
-turns on the chassis. MoSim gets the elevator moving; the arm rides it and the flap stays on the chassis.
+An elevator (j_elevator, 1.2 m) sits on a square chassis. An arm (j_arm) turns on its carriage, a flap (j_flap) turns on
+the chassis, and a turret (j_turret) turns about a vertical axis. Two identical wheels share one mesh file.
 
 Usage: python tests/sample_robot.py <zip to write>
 """
@@ -21,6 +21,9 @@ BOXES = {
     "mast": ((0.05, 0.40, 1.30), (0, 0, 0.65), (170, 170, 175, 255)),
     "carriage": ((0.06, 0.36, 0.20), (0, 0, 0), (200, 40, 40, 255)),
     "arm": ((0.40, 0.08, 0.05), (0.20, 0, 0), (240, 180, 30, 255)),
+    "turret": ((0.20, 0.10, 0.06), (0.05, 0, 0.03), (120, 60, 160, 255)),
+    "wheel": ((0.10, 0.04, 0.10), (0, 0, 0), (20, 20, 20, 255)),
+    "clip": ((0.01, 0.01, 0.02), (0, 0, 0), (90, 90, 95, 255)),
     "flap": ((0.05, 0.30, 0.20), (0, 0, 0.10), (30, 150, 70, 255)),
 }
 INERTIAL = '<inertial><mass value="2"/><origin xyz="0 0 0" rpy="0 0 0"/><inertia ixx="0.1" ixy="0" ixz="0" iyy="0.1" iyz="0" izz="0.1"/></inertial>'
@@ -40,12 +43,17 @@ def write(path: Path, lift_axis: str = "0 0 1", lift_limits: tuple | None = (0, 
         f'<link name="{n}"><visual><origin xyz="0 0 0" rpy="0 0 0"/><geometry><mesh filename="meshes/{n}.glb"/></geometry></visual>{INERTIAL}</link>'
         for n in BOXES
     ]
+    links.append(links[list(BOXES).index("wheel")].replace('link name="wheel"', 'link name="wheel_1"'))
     joints = [
         joint("ascope_origin_frame", "fixed", "chassis", "ascope_origin", "0 0 0"),
         joint("mast_mount", "fixed", "chassis", "mast", "-0.10 0 0.14"),
         joint("j_elevator", "prismatic", "mast", "carriage", "0.06 0 0.15", lift_axis, lift_limits),
         joint("j_arm", "revolute", "carriage", "arm", "0.03 0 0", "0 1 0", (-1.5, 0.5)),
         joint("j_flap", "revolute", "chassis", "flap", "-0.30 0 0.14", "0 1 0", (-1.0, 0)),
+        joint("j_turret", "continuous", "chassis", "turret", "0.20 0.15 0.14", "0 0 -1"),
+        joint("wheel_mount", "fixed", "chassis", "wheel", "0.25 0.28 0.05"),
+        joint("wheel_mount_1", "fixed", "chassis", "wheel_1", "0.25 -0.28 0.05"),
+        joint("clip_mount", "fixed", "chassis", "clip", "0 0 0.15"),
     ]
     urdf = '<?xml version="1.0"?>\n<robot name="sample_elevator">\n' + "\n".join(
         [*links, f'<link name="ascope_origin">{INERTIAL}</link>', *joints, "</robot>\n"]

@@ -1,4 +1,4 @@
-# Tests cad2mosim-mod, builds the web page, and checks that it makes the same zip in a browser's Python as on a desktop.
+# Tests cad2mosim-mod, builds the web page, and checks that it makes the same model in a browser's Python as on a desktop.
 # It publishes to GitHub Pages only when someone runs it by hand on main (docs/web-page.md, "Publish it").
 name: Web page
 on:

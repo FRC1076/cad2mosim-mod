@@ -16,6 +16,7 @@ from pathlib import Path
 import pytest
 from cad2ascope.export import load_export
 from cad2ascope.inspect_cmd import init_text
+from fbx_reader import everything
 from sample_robot import write
 
 from cad2mosim_mod import web
@@ -95,7 +96,7 @@ def test_the_page_has_everything_its_script_uses():
     assert ids and not [i for i in ids if f'id="{i}"' not in html]
 
 
-def test_pyodide_builds_the_same_zip(sample, tmp_path, work):
+def test_pyodide_builds_the_same_model(sample, tmp_path, work):
     site = os.environ.get("CAD2MOSIM_MOD_SITE")
     if not site:
         pytest.skip("CAD2MOSIM_MOD_SITE does not name a built site")
@@ -113,5 +114,7 @@ def test_pyodide_builds_the_same_zip(sample, tmp_path, work):
     seen = json.loads(done.stdout)
     assert (seen["found"], seen["result"]) == (found, made)
     assert "Making the model" in seen["stages"]
-    assert contents(out) == contents(work / "model.zip")
+    browser, desktop = contents(out), contents(work / "model.zip")
+    assert everything(browser.pop("Bot/Bot.fbx")) == everything(desktop.pop("Bot/Bot.fbx"))
+    assert browser == desktop
     assert picture.read_bytes() == web.drawing()

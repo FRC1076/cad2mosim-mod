@@ -12,7 +12,7 @@ dependencies = [
     "scipy>=1.14",
     "trimesh>=4.5",
     # pinned: convert.py uses its Python functions, not only its output files
-    "cad2ascope @ git+https://github.com/FRC1076/cad2ascope@v0.6.1",
+    "cad2ascope @ git+https://github.com/FRC1076/cad2ascope@v0.7.0",
 ]
 
 [project.scripts]

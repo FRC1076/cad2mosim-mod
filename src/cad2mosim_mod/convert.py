@@ -73,6 +73,7 @@ class Result:
     parts: int
     triangles: int
     warnings: list[str] = field(default_factory=list)
+    tree: Node | None = None  # what the model file holds
 
 
 def safe_name(text: str) -> str:
@@ -117,6 +118,27 @@ def pivot(component) -> tuple[np.ndarray, str, float]:
     placed[:3, :3] = np.column_stack([x, y, z])
     placed[:3, 3] = TO_UNITY[:3, :3] @ component.T0[:3, 3]
     return placed, letter, sign
+
+
+def object_names(components) -> list[str]:
+    """Each mechanism's object name: its mate's, without j_, and different from every other object's."""
+    names = ["Drive", "Model"]
+    for c in components:
+        base = own = safe_name(c.joint.name.removeprefix("j_")) or c.joint.name
+        n = 1
+        while own in names:
+            n += 1
+            own = f"{base}_{n}"
+        names.append(own)
+    return names[2:]
+
+
+def limits_from_pose(joint, sign: float) -> list[float] | None:
+    """The mate's limits in degrees or inches, the way ``pivot`` turned its axis."""
+    if joint.type == "continuous" or None in (joint.lower, joint.upper):
+        return None
+    unit = METERS_TO_INCHES if joint.type == "prismatic" else math.degrees(1)
+    return _round(sorted((joint.lower * sign * unit, joint.upper * sign * unit)), 2)
 
 
 def separate_parts(groups: list[GroupMesh], cfg, warnings) -> list[list[tuple[list[Part], list]]]:
@@ -227,16 +249,9 @@ def convert(
     root.children.append(drive)
     movers: list[Node] = []
     placements: list[np.ndarray] = []
-    names = {"Drive", "Model"}
     mechanisms = []
-    for i, c in enumerate(robot.components):
+    for i, (c, own) in enumerate(zip(robot.components, object_names(robot.components), strict=True)):
         placed, axis, sign = pivot(c)
-        base = own = safe_name(c.joint.name.removeprefix("j_")) or c.joint.name
-        n = 1
-        while own in names:
-            n += 1
-            own = f"{base}_{n}"
-        names.add(own)
         model = builder.model(parts[i + 1], np.linalg.inv(placed))
         mover = Node(own, children=[model])
         parent = root if c.parent is None else movers[c.parent]
@@ -245,11 +260,6 @@ def convert(
         movers.append(mover)
         placements.append(placed)
 
-        slides = c.joint.type == "prismatic"
-        limits = None
-        if c.joint.type != "continuous" and None not in (c.joint.lower, c.joint.upper):
-            unit = METERS_TO_INCHES if slides else math.degrees(1)
-            limits = _round(sorted((c.joint.lower * sign * unit, c.joint.upper * sign * unit)), 2)
         mass = masses[i + 1]
         center = None
         if mass.center is not None:
@@ -258,10 +268,10 @@ def convert(
             Mechanism(
                 own,
                 c.joint.name,
-                "slides" if slides else "turns",
+                "slides" if c.joint.type == "prismatic" else "turns",
                 axis,
                 "Drive" if c.parent is None else mechanisms[c.parent].name,
-                limits,
+                limits_from_pose(c.joint, sign),
                 _round(placed[:3, 3]),
                 len(model.children),
                 sum(p.mesh.triangles for p in model.children),
@@ -290,6 +300,7 @@ def convert(
         drive_info["parts"] + sum(m.parts for m in mechanisms),
         drive_info["triangles"] + sum(m.triangles for m in mechanisms),
         warnings,
+        root,
     )
     sheet = {
         "cad2mosim_mod": __version__,

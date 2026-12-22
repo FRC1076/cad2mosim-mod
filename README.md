@@ -17,13 +17,11 @@ You still do these in MoSim's project: the drivetrain, colliders, rollers, game 
 
 Status: **early.** See [docs/findings.md](docs/findings.md) for what has been checked. For MoSim Builder, the older and simpler tool, use [cad2mosim](https://github.com/FRC1076/cad2mosim).
 
-Built by FRC Team 1076, Pioneer Robotics: PiHi Samurai.
-
 ## Use it
 
 1. **Get the robot ready in Onshape.** It needs a mate connector named `ascope_origin` at the center of the frame, on the floor: X (red) to the front, Y (green) to the left, Z (blue) up. Every mate that moves needs a name starting with `j_`, such as `j_arm`, and limits if it has any.
 2. **Export it.** Right-click the assembly's tab and choose **Export**. Pick **URDF**, geometry **GLTF** and resolution **Coarse**. Leave **Export rigid subassemblies as a single link** off.
-3. **Convert it.** You need [uv](https://docs.astral.sh/uv/). From this folder:
+3. **Convert it** on the web page (see [docs/web-page.md](docs/web-page.md)) or with this command. For the command, you need [uv](https://docs.astral.sh/uv/). From this folder:
 
    ```bash
    uv run cad2mosim-mod "export.zip" out/MyRobot --name MyRobot
@@ -54,3 +52,7 @@ The model holds your team's CAD. Don't commit it here. Publishing a mod shares i
 ## License
 
 GPL-3.0, carried over from cad2mosim. The model files it writes are yours. cad2ascope is BSD-3.
+
+## AI assistance
+
+cad2mosim-mod was built by [FRC Team 1076 PiHi Samurai](https://github.com/FRC1076) using [Claude Code](https://claude.com/claude-code). It is released under a [GPL-3.0 license](LICENSE), and is free for any team to use. Please don't use cad2mosim-mod if you're uncomfortable using tools built with AI assistance.

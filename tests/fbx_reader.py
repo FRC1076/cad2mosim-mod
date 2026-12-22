@@ -55,6 +55,27 @@ def records(data: bytes, at: int, end: int):
         at = stop
 
 
+def everything(data: bytes) -> list:
+    """All that the file holds, with each mesh's triangles in a fixed order.
+
+    cad2ascope may list the same triangles in another order on another kind of computer (seen on Linux in CI: two
+    triangles swapped in 5 of the sample's meshes). The model is the same, so only that order is left out.
+    """
+
+    def plain(name: str, values: list, inside: list) -> tuple:
+        if name == "Geometry":
+            parts = {n: (v, i) for n, v, i in inside}
+            corners = parts["PolygonVertexIndex"][0]
+            color = next(v for n, v, _ in parts["LayerElementMaterial"][1] if n == "Materials")
+            rows = np.column_stack([corners[0].reshape(-1, 3), color[0]])
+            rows = rows[np.lexsort(rows.T[::-1])]
+            corners[0], color[0] = rows[:, :3].ravel(), rows[:, 3]
+        values = [v.tolist() if isinstance(v, np.ndarray) else v for v in values]
+        return name, values, [plain(*r) for r in inside]
+
+    return [plain(*r) for r in records(data, 27, len(data))]
+
+
 def turn(degrees) -> np.ndarray:
     (cx, cy, cz), (sx, sy, sz) = np.cos(np.radians(degrees)), np.sin(np.radians(degrees))
     x = np.array([[1, 0, 0], [0, cx, -sx], [0, sx, cx]])

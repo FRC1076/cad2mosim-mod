@@ -29,13 +29,13 @@ from pathlib import Path
 
 import numpy as np
 from cad2ascope import __version__ as ascope_version
+from cad2ascope.build import read_model
 from cad2ascope.config import load_config
 from cad2ascope.errors import CadError
 from cad2ascope.export import load_export
-from cad2ascope.grouping import build_model
 from cad2ascope.inspect_cmd import init_text
 from cad2ascope.mass import group_masses, set_masses
-from cad2ascope.meshes import GroupMesh, Part, heights_in_frame, place_groups
+from cad2ascope.meshes import GroupMesh, Part, place_groups
 from cad2ascope.reduce import reduce_groups
 
 from cad2mosim_mod import __version__
@@ -235,7 +235,7 @@ def convert(
             config.write_text(init_text(export.robot, name=name.strip() or None), encoding="utf-8")
         cfg = load_config(config)
         name = safe_name(name or cfg.robot.name) or "Robot"
-        robot = build_model(export.robot, cfg, lambda: heights_in_frame(export, cfg.robot.origin_frame))
+        robot = read_model(export, cfg)  # puts misplaced subassemblies back, and warns about them
         groups = place_groups(robot, export)
         masses = group_masses(robot, export, set_masses(cfg.mass))
         mesh_cfg = cfg.mesh

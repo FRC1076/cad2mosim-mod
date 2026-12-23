@@ -66,7 +66,8 @@ def look(zip_path: Path, config_text: str = "") -> dict:
 
     ``mechanisms``: {name, mate, parent, motion, axis, limits, fix}. ``fix`` is what to change in Onshape, or "".
     ``still``: the mates that can move in Onshape but won't in the model.
-    It reads no meshes, which would take a minute in a browser. So it can't tell that ascope_origin is upside down, and
+    It reads no meshes, which would take a minute in a browser, so it calls build_model and not read_model: a
+    subassembly that Onshape misplaced doesn't change the joints. It also can't tell that ascope_origin is upside down, and
     then a turret's limits can differ from the finished model's.
     """
     with tempfile.TemporaryDirectory() as tmp, load_export(zip_path) as export:

@@ -39,6 +39,8 @@ It writes three files:
 - `MECHANISMS.md`: a table to keep open while you set up joints
 - `mechanisms.json`: the same numbers, plus pivot positions and centers of mass
 
+Some Onshape exports put whole subassemblies, such as wheels or a gearbox, in the wrong place. The converter moves them back and names them in a warning. You don't need to change anything in Onshape, but look at those parts in the finished model.
+
 ## Bring it into MoSim's project
 
 1. Make your modpack with **Tools > Modding > Create Modpack Folder**, as [their docs](https://docs.mosimulator.com/modding/getting-started/foldersetup) describe.

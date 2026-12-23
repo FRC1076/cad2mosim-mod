@@ -145,3 +145,17 @@ def test_the_command_explains_a_bad_export(tmp_path, capsys):
 def test_a_slider_without_useful_limits_still_converts(tmp_path, limits):
     mechanisms, _ = build(tmp_path, lift_limits=limits)
     assert mechanisms["elevator"].limits == (None if limits is None else [0, 0])
+
+
+def test_a_subassembly_that_onshape_moved_twice_is_put_back(tmp_path):
+    """The 2026 Kitbot's wheels and gearboxes: cad2ascope's repair has to reach the model, with its warning."""
+    points = {}
+    for moved_twice in (False, True):
+        folder = tmp_path / str(moved_twice)
+        folder.mkdir()
+        result = convert(write(folder / "sample.zip", rollers_moved_twice=moved_twice), folder / "Bot", "Bot")
+        assert any("in the wrong place" in w and "rollers" in w for w in result.warnings) == moved_twice
+        points[moved_twice] = {path: s.points for path, s in read(result.model).items() if s.points is not None}
+    assert points[True].keys() == points[False].keys()
+    for path, right in points[False].items():
+        assert np.allclose(np.sort(points[True][path], axis=0), np.sort(right, axis=0), atol=1e-5), path

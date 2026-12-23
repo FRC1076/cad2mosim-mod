@@ -38,7 +38,27 @@ def joint(name: str, kind: str, parent: str, child: str, xyz: str, axis: str = "
     return f'<joint name="{name}" type="{kind}">{inside}</joint>'
 
 
-def write(path: Path, lift_axis: str = "0 0 1", lift_limits: tuple | None = (0, 1.2)) -> Path:
+ROLLERS_AT = (0.40, 0.0, 0.30)  # where the roller pair sits on the robot
+
+
+def rollers(moved_twice: bool) -> tuple[str, str]:
+    """A subassembly in one link: two wheels, 0.1 m apart. With ``moved_twice``, its meshes are already on the robot."""
+    x, y, z = ROLLERS_AT if moved_twice else (0, 0, 0)
+    wheels = "".join(
+        f'<visual><origin xyz="{x} {y + side} {z}" rpy="0 0 0"/><geometry><mesh filename="meshes/wheel.glb"/></geometry></visual>'
+        for side in (-0.05, 0.05)
+    )
+    at = " ".join(str(v) for v in ROLLERS_AT)
+    return f'<link name="rollers">{wheels}{INERTIAL}</link>', joint("rollers_mount", "fixed", "chassis", "rollers", at)
+
+
+def write(
+    path: Path,
+    lift_axis: str = "0 0 1",
+    lift_limits: tuple | None = (0, 1.2),
+    rollers_moved_twice: bool | None = None,
+) -> Path:
+    """``rollers_moved_twice``: None leaves the rollers out; True writes them the way Onshape sometimes misplaces them."""
     links = [
         f'<link name="{n}"><visual><origin xyz="0 0 0" rpy="0 0 0"/><geometry><mesh filename="meshes/{n}.glb"/></geometry></visual>{INERTIAL}</link>'
         for n in BOXES
@@ -55,6 +75,10 @@ def write(path: Path, lift_axis: str = "0 0 1", lift_limits: tuple | None = (0, 
         joint("wheel_mount_1", "fixed", "chassis", "wheel_1", "0.25 -0.28 0.05"),
         joint("clip_mount", "fixed", "chassis", "clip", "0 0 0.15"),
     ]
+    if rollers_moved_twice is not None:
+        link, mount = rollers(rollers_moved_twice)
+        links.append(link)
+        joints.append(mount)
     urdf = '<?xml version="1.0"?>\n<robot name="sample_elevator">\n' + "\n".join(
         [*links, f'<link name="ascope_origin">{INERTIAL}</link>', *joints, "</robot>\n"]
     )

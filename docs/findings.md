@@ -32,6 +32,8 @@ From docs.mosimulator.com, read 2026-12-22:
   - All 457 material slots use `Universal Render Pipeline/Lit` and show the CAD's colors. See-through parts stay see-through.
   - All 12 mechanisms work on physics joints set up the way the Generic Joints page describes, driven together partway into their limits. Each reached its target within 0.03 degrees or 0.01 inch, and stayed within 0.3 mm of its axis. The motor signs are the ones their `GenericJoint` uses, so positive targets go the way `MECHANISMS.md` says.
   - Unity shows 295 fewer triangles than the file holds. Those have no area, and Unity drops them.
+- **FIRST's 2026 Kitbot** (2026-12-23, with `ascope_origin` added): Onshape's export misplaces its six wheels and its gearboxes. cad2ascope 0.7.2 puts them back. The model went from 0.42 m below the floor to 3 mm below it, and from 1.29 m wide to 0.84 m. This was measured in the `.fbx`, not in Unity.
+- **From cad2ascope 0.7.0 to 0.7.2:** the test robot, the Demo Robot and FIRST's 2025 Kitbot convert to exactly the same `.fbx`.
 
 ## Not checked yet
 

@@ -13,8 +13,8 @@ wheels = [
 
 [[package]]
 name = "cad2ascope"
-version = "0.7.2"
-source = { git = "https://github.com/FRC1076/cad2ascope?rev=v0.7.2#e8cab1bb5d030a2a7ec238fcd1f72fd7b48e146c" }
+version = "0.8.0"
+source = { git = "https://github.com/FRC1076/cad2ascope?rev=v0.8.0#1fa332f5e833f2493c773dc2a02e14d74bf035f5" }
 dependencies = [
     { name = "fast-simplification" },
     { name = "jinja2" },
@@ -44,7 +44,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "cad2ascope", git = "https://github.com/FRC1076/cad2ascope?rev=v0.7.2" },
+    { name = "cad2ascope", git = "https://github.com/FRC1076/cad2ascope?rev=v0.8.0" },
     { name = "numpy", specifier = ">=2.1" },
     { name = "scipy", specifier = ">=1.14" },
     { name = "trimesh", specifier = ">=4.5" },

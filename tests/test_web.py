@@ -101,8 +101,10 @@ def test_pyodide_builds_the_same_model(sample, tmp_path, work):
     if not site:
         pytest.skip("CAD2MOSIM_MOD_SITE does not name a built site")
     site = Path(site).resolve()
-    for used in re.findall(r'url\("([^"]+)"\)', (site / "theme.css").read_text(encoding="utf-8")):
-        assert (site / used).is_file()
+    look = "".join((site / css).read_text(encoding="utf-8") for css in ("theme.css", "tokens.css"))
+    used = set(re.findall(r'url\("([^"]+)"\)', look))
+    assert "tokens.css" in used and any(f.startswith("fonts/") for f in used)
+    assert not [f for f in used if not (site / f).is_file()]
     found, made = json.loads(web.inspect(str(sample))), build(sample, name="Bot")
     out, picture = tmp_path / "browser.zip", tmp_path / "browser.png"
     done = subprocess.run(

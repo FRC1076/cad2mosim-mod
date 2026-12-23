@@ -2,7 +2,7 @@
 """Put the web page together in a folder that any static host can serve.
 
 The site is web/, a sample robot, this repo's own wheel, and what comes from cad2ascope at the tag pinned in
-pyproject.toml: the look that the cad2 tools share (theme.css and fonts/), its wheels and its copy of Pyodide.
+pyproject.toml: the look that the cad2 tools share (theme.css, tokens.css and fonts/), its wheels and its copy of Pyodide.
 
 Usage: uv run python scripts/build-web.py [--out _site] [--fs-wheel <fast_simplification...wasm32.whl>]
 
@@ -22,11 +22,12 @@ import tomllib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+LOOK = ("theme.css", "tokens.css")  # theme.css loads tokens.css, which loads the fonts
 LICENSES = """\
 This site contains:
 
 cad2mosim-mod: GPL-3.0-or-later. Source: https://github.com/FRC1076/cad2mosim-mod. The full text follows.
-cad2ascope, theme.css and cover.svg: BSD 3-Clause, Copyright (c) 2026, The Pioneer Robotics Developers. https://github.com/FRC1076/cad2ascope
+cad2ascope, theme.css, tokens.css and cover.svg: BSD 3-Clause, Copyright (c) 2026, The Pioneer Robotics Developers. https://github.com/FRC1076/cad2ascope
 Pyodide: Mozilla Public License 2.0, https://github.com/pyodide/pyodide/blob/main/LICENSE
 trimesh and fast-simplification: MIT License
 The fonts Lexend and Prompt: SIL Open Font License 1.1, in fonts/
@@ -49,7 +50,8 @@ def cad2ascope_site(work: Path, fs_wheel: Path | None) -> Path:
         fs_wheel = Path(run("bash", "scripts/build-pyodide-wheel.sh", work / "fs", cwd=source).splitlines()[-1])
     run("uv", "run", "--locked", "python", "scripts/build-web.py", "--fs-wheel", fs_wheel, "--out", site, cwd=source)
     look = source / "src" / "cad2ascope" / "app_static"
-    shutil.copy(look / "theme.css", site / "theme.css")
+    for name in LOOK:
+        shutil.copy(look / name, site / name)
     shutil.copytree(look / "fonts", site / "fonts")
     return site
 
@@ -67,7 +69,8 @@ def main() -> None:
         ascope = cad2ascope_site(Path(tmp), fs_wheel)
         shutil.rmtree(out, ignore_errors=True)
         shutil.copytree(ROOT / "web", out)
-        shutil.copy(ascope / "theme.css", out / "theme.css")
+        for name in LOOK:
+            shutil.copy(ascope / name, out / name)
         for name in ("wheels", "pyodide", "fonts"):
             shutil.copytree(ascope / name, out / name)
         info = json.loads((ascope / "site-info.json").read_text(encoding="utf-8"))

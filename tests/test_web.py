@@ -148,6 +148,8 @@ def test_the_page_is_told_the_weights_and_the_parts_with_none(tmp_path):
     assert "flap. " in cad["light_note"] and "step 3" in cad["light_note"] and cad["mass_note"] == ""
     assert real["light_note"] == "" and "50.0 kg" in real["mass_note"]
     assert real["mass_lb"] == pytest.approx(110.2, abs=0.1)
+    listed = real["drive_lb"] + sum(m["mass_lb"] for m in real["mechanisms"])
+    assert listed == pytest.approx(real["mass_lb"], abs=0.1)
 
 
 def test_a_repair_is_told_apart_from_the_notes(tmp_path):

@@ -196,6 +196,7 @@ def test_the_missing_mass_goes_into_the_parts_with_no_material(tmp_path):
     assert before.mass_note == "" and before.weightless == after.weightless == ["flap", "arm"]
     sheet = (tmp_path / "Bot" / "MECHANISMS.md").read_text(encoding="utf-8")
     assert "50.0 kg (110.2 lb)" in sheet and "The biggest first: flap, arm." in sheet and "CAD weight" not in sheet
+    assert "`Bot.fbx` holds no weights" in sheet
     assert json.loads((tmp_path / "Bot" / "mechanisms.json").read_text(encoding="utf-8"))["robot_mass_kg"] == 50
 
 

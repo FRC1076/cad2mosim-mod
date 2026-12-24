@@ -376,12 +376,15 @@ def describe(r: Result) -> str:
         verb = "slides along" if m.motion == "slides" else "turns about"
         lines.append(f"| `{m.name}` | `{m.parent}` | {verb} its {m.axis} | {limits} | {m.mass_lb:.1f} lb |")
     from_cad = "Weights are from the CAD, so parts with no material in Onshape count for almost nothing."
+    weights = (
+        f"{r.mass_note} `{r.model.name}` holds no weights; they are in the table above." if r.mass_note else from_cad
+    )
     lines += [
         "",
         "Each object sits inside `<name>_pivot`, which holds its place. Move the object itself, never the pivot. "
         "At 0 it is where Onshape had it when you exported.",
         "",
-        f"{r.mass_note or from_cad} `mechanisms.json` has the same numbers, plus pivot positions and centers of mass.",
+        f"{weights} `mechanisms.json` has the same numbers, plus pivot positions and centers of mass.",
     ]
     if r.mass_note and r.weightless:
         lines += [

@@ -88,19 +88,23 @@ const number = (v) => String(v).replace("-", "−");
 function rows(mechanisms) {
   const byKey = new Map();
   for (const m of mechanisms) {
-    const key = JSON.stringify([m.name.replace(/_\d+$/, ""), m.parent, m.motion, m.axis, m.limits, !!m.fix]);
+    const key = JSON.stringify([m.name.replace(/_\d+$/, ""), m.parent, m.motion, m.axis, m.limits, !!m.fix, m.mass_lb?.toFixed(1)]);
     if (!byKey.has(key)) byKey.set(key, []);
     byKey.get(key).push(m);
   }
   return [...byKey.values()];
 }
 
-function table(mechanisms) {
+// A finished model's objects have a weight, shown under the name so that the table stays narrow. Drive has a row then too.
+const weight = (lb, each = "") => el("small", { className: "weight", textContent: `${lb.toFixed(1)} lb${each}` });
+
+function table(mechanisms, driveLb = null) {
   const body = rows(mechanisms).flatMap((copies) => {
     const [m] = copies;
     const unit = m.motion === "slides" ? " in" : "°";
     const names = el("th", { scope: "row" });
     copies.forEach((c, i) => names.append(i ? ", " : "", el("code", { textContent: c.name })));
+    if (m.mass_lb !== undefined) names.append(weight(m.mass_lb, copies.length > 1 ? " each" : ""));
     const fixes = copies.map((c) => c.fix).filter(Boolean);
     return [
       el("tr", { className: fixes.length ? "has-fix" : "" }, names,
@@ -110,7 +114,10 @@ function table(mechanisms) {
       ...fixes.map((fix) => el("tr", { className: "fix" }, el("td", { colSpan: 4, textContent: fix }))),
     ];
   });
-  const head = ["Object", "Rides on", "Motion", "Limits"].map((h) => el("th", { scope: "col", textContent: h }));
+  if (driveLb !== null) {
+    body.unshift(el("tr", {}, el("th", { scope: "row" }, el("code", { textContent: "Drive" }), weight(driveLb)), el("td"), el("td", { textContent: "Doesn't move" }), el("td")));
+  }
+  const head = [driveLb === null ? "Object" : "Object and weight", "Rides on", "Motion", "Limits"].map((h) => el("th", { scope: "col", textContent: h }));
   return el("div", { className: "table" }, el("table", { className: "joints" }, el("thead", {}, el("tr", {}, ...head)), el("tbody", {}, ...body)));
 }
 
@@ -209,6 +216,7 @@ function showResult(made) {
     n ? `It has ${n} ${n === 1 ? "joint" : "joints"} to set up.` : "Nothing on it moves.",
     `${made.parts.toLocaleString("en-US")} objects, ${made.triangles.toLocaleString("en-US")} triangles, ${Math.max(0.1, made.zip.length / 1e6).toFixed(1)} MB.`,
     made.mass_note || `Its CAD weight is ${made.mass_lb} lb.`,
+    `The model file holds no weights. Each object's weight is in ${n ? "the table below, and in " : ""}MECHANISMS.md and mechanisms.json in the download.`,
   ].map((textContent) => el("li", { textContent })),
   ...[...made.moved_back, made.light_note].filter(Boolean).map((textContent) => el("li", { textContent, className: "warn" })));
   $("download").href = url(made.zip, "application/zip");
@@ -216,7 +224,7 @@ function showResult(made) {
   $("picture").src = url(made.picture, "image/png");
   $("picture").alt = `${made.name}, as exported`;
   $("model-file").textContent = `${made.name}.fbx`;
-  $("made").replaceChildren(n ? table(made.mechanisms) : "");
+  $("made").replaceChildren(n ? table(made.mechanisms, made.drive_lb) : "");
   $("light-box").hidden = !made.weightless.length;
   $("light-title").textContent = `Parts that weigh almost nothing in the export (${made.weightless.length})`;
   $("light").replaceChildren(...made.weightless.map((textContent) => el("li", { textContent })));

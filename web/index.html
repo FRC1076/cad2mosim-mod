@@ -64,7 +64,7 @@
             <input type="text" id="name" maxlength="60" autocomplete="off">
             <small>The model's name in Unity.</small>
           </label>
-          <p>Parts with no material in Onshape weigh almost nothing in the export. Weigh the real robot, and the missing weight goes into those parts. Leave it empty to use the CAD's weight.</p>
+          <p>Parts with no material in Onshape weigh almost nothing in the export. Weigh the real robot, and the missing weight goes into those parts. Leave it empty to use the CAD's weight. The model file itself holds no weights: each object's weight is listed in <code>MECHANISMS.md</code> and <code>mechanisms.json</code>, which come with it.</p>
           <p>More triangles look smoother and run slower. MoSim's docs say to stay under 1 million.</p>
           <details>
             <summary>Use a cad2ascope config</summary>
@@ -132,7 +132,7 @@
         </div>
         <div class="words wide">
           <h2>The joints to set up</h2>
-          <p>At 0, each one is where Onshape had it when you exported. The download has this table too, in <code>MECHANISMS.md</code>.</p>
+          <p>At 0, each one is where Onshape had it when you exported. The download has this table too, in <code>MECHANISMS.md</code>. The weights are only there and in <code>mechanisms.json</code>, not in the model file.</p>
           <div id="made"></div>
           <details id="light-box">
             <summary id="light-title"></summary>

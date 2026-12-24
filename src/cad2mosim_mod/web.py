@@ -197,6 +197,7 @@ def run(
         "triangles": made.triangles,
         "mass_lb": round(made.drive["mass_lb"] + sum(m.mass_lb for m in made.mechanisms), 1),
         "mechanisms": [asdict(m) for m in made.mechanisms],
+        "drive_lb": made.drive["mass_lb"],
         "mass_note": made.mass_note,
         "light_note": weightless_note(made.weightless, LIGHT) if made.weightless and robot_mass is None else "",
         "weightless": made.weightless,

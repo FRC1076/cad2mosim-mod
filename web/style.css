@@ -23,6 +23,7 @@ h1 { font-size: clamp(68px, 11vw, 132px); }
 #joints, #made { min-width: 0; } /* so that a wide table scrolls in its own box */
 .joints { min-width: 460px; }
 .joints tr:not(.fix) td { white-space: nowrap; }
+.joints .weight { display: block; font-weight: 300; white-space: nowrap; }
 .joints .fix td { padding-top: 0; font-weight: 600; }
 .joints .has-fix > * { border-bottom: 0; }
 #notes, #light { display: grid; gap: 8px; padding-left: 20px; overflow-wrap: anywhere; } /* part names can be very long */

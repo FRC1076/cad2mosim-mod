@@ -18,6 +18,7 @@ from cad2ascope.export import load_export
 from cad2ascope.inspect_cmd import init_text
 from fbx_reader import everything
 from sample_robot import write
+from test_convert import damage
 
 from cad2mosim_mod import web
 
@@ -87,6 +88,74 @@ def test_problems_come_back_as_messages(tmp_path, sample):
         assert "not a readable zip" in answer["error"] and answer["fatal"] is False
     assert "letter or number" in build(sample, name="!!!")["error"]
     assert "between" in build(sample, triangles=5)["error"]
+    assert "more than 0" in build(sample, robot_mass=-1)["error"]
+
+
+def edited(source, path, keep=lambda name: True, rename=lambda name: name, change=lambda text: text):
+    """A copy of an export with files left out or renamed, or with its robot file changed."""
+    with zipfile.ZipFile(source) as old, zipfile.ZipFile(path, "w") as new:
+        for name in filter(keep, old.namelist()):
+            data = old.read(name)
+            new.writestr(rename(name), change(data.decode()).encode() if name.endswith(".urdf") else data)
+    return path
+
+
+def bad_exports(sample, folder):
+    """{file: words its message has to hold}. Every one has to be caught before anything is built."""
+    text = folder / "robot.step"
+    text.write_text("hello", encoding="utf-8")
+    cut = folder / "cut.zip"
+    cut.write_bytes(sample.read_bytes()[:2000])
+    empty = folder / "empty.zip"
+    empty.write_bytes(b"")
+    damaged = damage(edited(sample, folder / "damaged.zip"))
+    return {
+        text: "not a zip file",
+        cut: "not a readable zip",
+        empty: "not a readable zip",
+        damaged: "damaged.zip",
+        edited(sample, folder / "step.zip", keep=lambda n: not n.endswith(".urdf")): "no .urdf file",
+        edited(sample, folder / "shapeless.zip", keep=lambda n: not n.endswith("arm.glb")): "missing the mesh file",
+        edited(
+            sample,
+            folder / "format.zip",
+            rename=lambda n: n.replace(".glb", ".3mf"),
+            change=lambda t: t.replace(".glb", ".3mf"),
+        ): "GLTF",
+        edited(
+            sample, folder / "origin.zip", change=lambda t: t.replace("ascope_origin", "middle")
+        ): "mate connector named",
+    }
+
+
+def test_a_bad_file_is_explained_when_it_is_chosen(tmp_path, sample):
+    for path, words in bad_exports(sample, tmp_path).items():
+        answer = json.loads(web.inspect(str(path)))
+        assert words in answer.get("error", ""), path.name
+        assert answer["fatal"] is False, path.name
+    assert "error" not in json.loads(web.inspect(str(sample)))
+
+
+def test_a_bad_config_is_explained(sample):
+    answer = json.loads(web.inspect(str(sample), "robot: ["))
+    assert answer["error"].startswith("advantagescope.yaml is not valid YAML") and answer["fatal"] is False
+
+
+def test_the_page_is_told_the_weights_and_the_parts_with_none(tmp_path):
+    path = write(tmp_path / "light.zip", no_material=("flap",))
+    cad, real = build(path), build(path, robot_mass=50)
+    assert cad["weightless"] == real["weightless"] == ["flap"]
+    assert "flap. " in cad["light_note"] and "step 3" in cad["light_note"] and cad["mass_note"] == ""
+    assert real["light_note"] == "" and "50.0 kg" in real["mass_note"]
+    assert real["mass_lb"] == pytest.approx(110.2, abs=0.1)
+    listed = real["drive_lb"] + sum(m["mass_lb"] for m in real["mechanisms"])
+    assert listed == pytest.approx(real["mass_lb"], abs=0.1)
+
+
+def test_a_repair_is_told_apart_from_the_notes(tmp_path):
+    made = build(write(tmp_path / "moved.zip", rollers_moved_twice=True, lift_limits=None))
+    assert len(made["moved_back"]) == 1 and "rollers" in made["moved_back"][0]
+    assert made["notes"] and not [n for n in made["notes"] if "rollers" in n]
 
 
 def test_the_page_has_everything_its_script_uses():

@@ -46,9 +46,11 @@ function ask(cmd, fields = {}, stage = () => {}) {
 let exportFile = null;
 let configText = "";
 let looked = false; // whether the table shows the export that is chosen now
-let unread = false; // whether that export could not be read
+let unread = ""; // which file to change, when the ones chosen now could not be read
 let look = 0; // the newest look at an export; older answers are ignored
 let busy = false;
+let robot = ""; // the joints of the export looked at last, to tell a new export of one robot from another robot
+let settled = ""; // the weight the last model was built with
 let urls = []; // the last result's files, freed before the next one
 
 function showError(error) {
@@ -57,9 +59,27 @@ function showError(error) {
   $("error").scrollIntoView({ behavior: "smooth", block: "nearest" });
 }
 
+// A file that can't be read is explained under the box it was chosen in. An export problem can also come from the
+// config, so the box is the one that changed last.
+function showFileError(error, box) {
+  if ($("file-error").previousElementSibling !== box) box.after($("file-error"));
+  $("file-error").textContent = error.message;
+  box.querySelector("input").setAttribute("aria-invalid", "true");
+  $("file-error").scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+function clearFileError() {
+  $("file-error").textContent = "";
+  for (const id of ["zip-file", "config-file"]) $(id).removeAttribute("aria-invalid");
+}
+
+const bytes = (file) => file.arrayBuffer().catch(() => {
+  throw new Error(`${file.name} can't be opened. It may be a folder, or it was moved or changed. Choose the zip you downloaded from Onshape.`);
+});
+
 function refresh() {
   $("build").disabled = busy || !looked;
-  $("build-hint").textContent = unread ? "Choose another export zip first." : exportFile ? "Reading the export first." : "Choose an export zip first.";
+  $("build-hint").textContent = unread ? `Choose another ${unread} first.` : exportFile ? "Reading the export first." : "Choose an export zip first.";
 }
 
 const number = (v) => String(v).replace("-", "−");
@@ -68,19 +88,23 @@ const number = (v) => String(v).replace("-", "−");
 function rows(mechanisms) {
   const byKey = new Map();
   for (const m of mechanisms) {
-    const key = JSON.stringify([m.name.replace(/_\d+$/, ""), m.parent, m.motion, m.axis, m.limits, !!m.fix]);
+    const key = JSON.stringify([m.name.replace(/_\d+$/, ""), m.parent, m.motion, m.axis, m.limits, !!m.fix, m.mass_lb?.toFixed(1)]);
     if (!byKey.has(key)) byKey.set(key, []);
     byKey.get(key).push(m);
   }
   return [...byKey.values()];
 }
 
-function table(mechanisms) {
+// A finished model's objects have a weight, shown under the name so that the table stays narrow. Drive has a row then too.
+const weight = (lb, each = "") => el("small", { className: "weight", textContent: `${lb.toFixed(1)} lb${each}` });
+
+function table(mechanisms, driveLb = null) {
   const body = rows(mechanisms).flatMap((copies) => {
     const [m] = copies;
     const unit = m.motion === "slides" ? " in" : "°";
     const names = el("th", { scope: "row" });
     copies.forEach((c, i) => names.append(i ? ", " : "", el("code", { textContent: c.name })));
+    if (m.mass_lb !== undefined) names.append(weight(m.mass_lb, copies.length > 1 ? " each" : ""));
     const fixes = copies.map((c) => c.fix).filter(Boolean);
     return [
       el("tr", { className: fixes.length ? "has-fix" : "" }, names,
@@ -90,7 +114,10 @@ function table(mechanisms) {
       ...fixes.map((fix) => el("tr", { className: "fix" }, el("td", { colSpan: 4, textContent: fix }))),
     ];
   });
-  const head = ["Object", "Rides on", "Motion", "Limits"].map((h) => el("th", { scope: "col", textContent: h }));
+  if (driveLb !== null) {
+    body.unshift(el("tr", {}, el("th", { scope: "row" }, el("code", { textContent: "Drive" }), weight(driveLb)), el("td"), el("td", { textContent: "Doesn't move" }), el("td")));
+  }
+  const head = [driveLb === null ? "Object" : "Object and weight", "Rides on", "Motion", "Limits"].map((h) => el("th", { scope: "col", textContent: h }));
   return el("div", { className: "table" }, el("table", { className: "joints" }, el("thead", {}, el("tr", {}, ...head)), el("tbody", {}, ...body)));
 }
 
@@ -104,9 +131,11 @@ function showJoints({ mechanisms, still }) {
   $("joints").replaceChildren(...parts);
 }
 
-async function lookAtExport() {
+async function lookAtExport(box) {
   const mine = ++look;
-  looked = unread = false;
+  looked = false;
+  unread = "";
+  clearFileError();
   $("error").hidden = $("joints").hidden = true;
   $("config-clear").hidden = !configText;
   $("inspect-status").hidden = false;
@@ -114,20 +143,23 @@ async function lookAtExport() {
   refresh();
   if (!exportFile) return;
   try {
-    const zip = await exportFile.arrayBuffer();
+    const zip = await bytes(exportFile);
     const found = await ask("inspect", { zip, zipName: exportFile.name, config: configText }, (text) => {
       if (mine === look) $("inspect-status").textContent = `${text}. The first time takes a little while.`;
     });
     if (mine !== look) return;
     showJoints(found);
+    const joints = JSON.stringify(found.mechanisms.map((m) => m.mate));
+    if (robot && joints !== robot && $("mass").value === settled) $("mass").value = ""; // it was the last robot's weight
+    robot = joints;
     looked = true;
     $("joints").hidden = false;
     $("inspect-status").hidden = true;
   } catch (e) {
     if (mine !== look) return;
-    unread = true;
+    unread = box === $("drop") ? "export zip" : "config";
     $("inspect-status").textContent = "The joints could not be read.";
-    showError(e);
+    showFileError(e, box);
   } finally {
     refresh();
   }
@@ -138,7 +170,13 @@ async function build() {
   let timer = null;
   try {
     if (!$("triangles").value || !$("triangles").validity.valid) throw new Error("The number of triangles must be a whole number from 10,000 to 1,000,000.");
-    const options = { config: configText, name: $("name").value, triangles: Number($("triangles").value) };
+    const mass = $("mass").value.trim();
+    if (!$("mass").validity.valid || (mass && !(Number(mass) > 0))) throw new Error("The robot's weight must be a number above 0. Leave it empty to use the CAD's.");
+    settled = $("mass").value;
+    const options = {
+      config: configText, name: $("name").value, triangles: Number($("triangles").value),
+      robot_mass: mass ? Number(mass) * Number($("mass-unit").value) : null,
+    };
     busy = true;
     $("inputs").inert = true;
     refresh();
@@ -149,7 +187,7 @@ async function build() {
     $("progress").scrollIntoView({ behavior: "smooth", block: "nearest" });
     const start = Date.now();
     timer = setInterval(() => ($("elapsed").textContent = `${Math.round((Date.now() - start) / 1000)} s. A full robot can take a minute or two.`), 1000);
-    const zip = await exportFile.arrayBuffer();
+    const zip = await bytes(exportFile);
     showResult(await ask("build", { zip, zipName: exportFile.name, options }, (text) => ($("stage").textContent = text)));
   } catch (e) {
     $("build").hidden = false;
@@ -177,17 +215,22 @@ function showResult(made) {
   $("facts").replaceChildren(...[
     n ? `It has ${n} ${n === 1 ? "joint" : "joints"} to set up.` : "Nothing on it moves.",
     `${made.parts.toLocaleString("en-US")} objects, ${made.triangles.toLocaleString("en-US")} triangles, ${Math.max(0.1, made.zip.length / 1e6).toFixed(1)} MB.`,
-    `Its CAD weight is ${made.mass_lb} lb. Parts with no material in Onshape count for almost nothing.`,
-  ].map((textContent) => el("li", { textContent })));
+    made.mass_note || `Its CAD weight is ${made.mass_lb} lb.`,
+    `The model file holds no weights. Each object's weight is in ${n ? "the table below, and in " : ""}MECHANISMS.md and mechanisms.json in the download.`,
+  ].map((textContent) => el("li", { textContent })),
+  ...[...made.moved_back, made.light_note].filter(Boolean).map((textContent) => el("li", { textContent, className: "warn" })));
   $("download").href = url(made.zip, "application/zip");
   $("download").download = made.zip_name;
   $("picture").src = url(made.picture, "image/png");
   $("picture").alt = `${made.name}, as exported`;
   $("model-file").textContent = `${made.name}.fbx`;
-  $("made").replaceChildren(n ? table(made.mechanisms) : "");
-  $("notes-box").hidden = !made.warnings.length;
-  $("notes-title").textContent = `Notes about the CAD (${made.warnings.length})`;
-  $("notes").replaceChildren(...made.warnings.map((textContent) => el("li", { textContent })));
+  $("made").replaceChildren(n ? table(made.mechanisms, made.drive_lb) : "");
+  $("light-box").hidden = !made.weightless.length;
+  $("light-title").textContent = `Parts that weigh almost nothing in the export (${made.weightless.length})`;
+  $("light").replaceChildren(...made.weightless.map((textContent) => el("li", { textContent })));
+  $("notes-box").hidden = !made.notes.length;
+  $("notes-title").textContent = `Notes about the CAD (${made.notes.length})`;
+  $("notes").replaceChildren(...made.notes.map((textContent) => el("li", { textContent })));
   show("result");
   $("result-title").focus({ preventScroll: true });
 }
@@ -214,8 +257,9 @@ function choose(file) {
   $("name").value = file ? file.name.replace(/\.zip$/i, "").slice(0, 60) : "";
   $("drop").classList.toggle("has-file", !!file);
   $("drop-text").textContent = file ? `${file.name}, ${Math.max(0.1, file.size / 1e6).toFixed(1)} MB` : "Drop the export zip here, or choose it";
-  lookAtExport();
+  lookAtExport($("drop"));
 }
+$("zip-file").onclick = (e) => (e.target.value = ""); // so that choosing a fixed file with the same name counts
 $("zip-file").onchange = (e) => choose(e.target.files[0] || null);
 $("sample").onclick = async () => {
   try {
@@ -224,7 +268,7 @@ $("sample").onclick = async () => {
     $("zip-file").value = "";
     choose(new File([await r.blob()], "sample.zip"));
   } catch (e) {
-    showError(e);
+    showFileError(e, $("drop"));
   }
 };
 for (const [type, over] of [["dragenter", true], ["dragover", true], ["dragleave", false], ["drop", false]]) {
@@ -232,12 +276,12 @@ for (const [type, over] of [["dragenter", true], ["dragover", true], ["dragleave
 }
 $("config-file").onchange = async (e) => {
   configText = e.target.files[0] ? await e.target.files[0].text() : "";
-  lookAtExport();
+  lookAtExport($("config-field"));
 };
 $("config-clear").onclick = () => {
   $("config-file").value = "";
   configText = "";
-  lookAtExport();
+  lookAtExport($("drop"));
 };
 $("build").onclick = build;
 

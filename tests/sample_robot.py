@@ -9,6 +9,7 @@ Usage: python tests/sample_robot.py <zip to write>
 
 from __future__ import annotations
 
+import math
 import sys
 import zipfile
 from pathlib import Path
@@ -57,10 +58,21 @@ def write(
     lift_axis: str = "0 0 1",
     lift_limits: tuple | None = (0, 1.2),
     rollers_moved_twice: bool | None = None,
+    no_material: tuple[str, ...] = (),
+    no_mass: tuple[str, ...] = (),
 ) -> Path:
-    """``rollers_moved_twice``: None leaves the rollers out; True writes them the way Onshape sometimes misplaces them."""
+    """``rollers_moved_twice``: None leaves the rollers out; True writes them the way Onshape sometimes misplaces them.
+    ``no_material``: links that weigh 1 kg/m^3, as Onshape writes them. ``no_mass``: links with no weight at all."""
+
+    def inertial(name: str) -> str:
+        if name in no_mass:
+            return ""
+        if name in no_material:
+            return INERTIAL.replace('mass value="2"', f'mass value="{math.prod(BOXES[name][0]):.9f}"')
+        return INERTIAL
+
     links = [
-        f'<link name="{n}"><visual><origin xyz="0 0 0" rpy="0 0 0"/><geometry><mesh filename="meshes/{n}.glb"/></geometry></visual>{INERTIAL}</link>'
+        f'<link name="{n}"><visual><origin xyz="0 0 0" rpy="0 0 0"/><geometry><mesh filename="meshes/{n}.glb"/></geometry></visual>{inertial(n)}</link>'
         for n in BOXES
     ]
     links.append(links[list(BOXES).index("wheel")].replace('link name="wheel"', 'link name="wheel_1"'))

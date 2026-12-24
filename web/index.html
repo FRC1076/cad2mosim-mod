@@ -35,9 +35,10 @@
           <h2>Export from Onshape</h2>
           <p>Right-click the robot's assembly tab and choose Export. Match the three settings in the picture, then bring the zip here. The robot needs a mate connector named <code>ascope_origin</code>. <a href="https://github.com/FRC1076/cad2mosim-mod#use-it" target="_blank" rel="noopener">How to get the robot ready</a></p>
           <label class="drop" id="drop">
-            <input type="file" id="zip-file" accept=".zip">
+            <input type="file" id="zip-file" accept=".zip" aria-describedby="file-error">
             <span id="drop-text">Drop the export zip here, or choose it</span>
           </label>
+          <p id="file-error" role="alert"></p>
           <p class="small">No export handy? <button type="button" class="text" id="sample">Try a small sample robot</button></p>
         </div>
         <div class="panel">
@@ -58,22 +59,28 @@
       <section class="step">
         <div class="number" aria-hidden="true">3</div>
         <div class="words">
-          <h2>Name it and set its size</h2>
+          <h2>Name it, weigh it and set its size</h2>
           <label class="field">Robot name
             <input type="text" id="name" maxlength="60" autocomplete="off">
             <small>The model's name in Unity.</small>
           </label>
+          <p>Parts with no material in Onshape weigh almost nothing in the export. Weigh the real robot, and the missing weight goes into those parts. Leave it empty to use the CAD's weight. The model file itself holds no weights: each object's weight is listed in <code>MECHANISMS.md</code> and <code>mechanisms.json</code>, which come with it.</p>
           <p>More triangles look smoother and run slower. MoSim's docs say to stay under 1 million.</p>
           <details>
             <summary>Use a cad2ascope config</summary>
-            <label class="field">Robot config
-              <input type="file" id="config-file" accept=".yaml,.yml">
+            <label class="field" id="config-field">Robot config
+              <input type="file" id="config-file" accept=".yaml,.yml" aria-describedby="file-error">
               <small>If your robot already has an <code>advantagescope.yaml</code>, for example to leave parts out.</small>
             </label>
             <button type="button" id="config-clear" hidden>Remove the config</button>
           </details>
         </div>
         <div class="panel">
+          <label for="mass">Real weight of the robot</label>
+          <div class="weigh">
+            <input type="number" id="mass" min="0" step="any" inputmode="decimal" placeholder="Use the CAD's">
+            <select id="mass-unit" aria-label="Weight unit"><option value="0.45359237">lb</option><option value="1">kg</option></select>
+          </div>
           <label for="triangles">Triangles in the whole robot, about</label>
           <input type="number" id="triangles" min="10000" max="1000000" step="1" inputmode="numeric" value="300000">
         </div>
@@ -125,8 +132,12 @@
         </div>
         <div class="words wide">
           <h2>The joints to set up</h2>
-          <p>At 0, each one is where Onshape had it when you exported. The download has this table too, in <code>MECHANISMS.md</code>.</p>
+          <p>At 0, each one is where Onshape had it when you exported. The download has this table too, in <code>MECHANISMS.md</code>. The weights are only there and in <code>mechanisms.json</code>, not in the model file.</p>
           <div id="made"></div>
+          <details id="light-box">
+            <summary id="light-title"></summary>
+            <ul id="light"></ul>
+          </details>
           <details id="notes-box">
             <summary id="notes-title"></summary>
             <ul id="notes"></ul>

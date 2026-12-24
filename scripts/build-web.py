@@ -28,6 +28,7 @@ This site contains:
 
 cad2mosim-mod: GPL-3.0-or-later. Source: https://github.com/FRC1076/cad2mosim-mod. The full text follows.
 cad2ascope, theme.css, tokens.css and cover.svg: BSD 3-Clause, Copyright (c) 2026, The Pioneer Robotics Developers. https://github.com/FRC1076/cad2ascope
+cad2yaps (part of cad2mosim_mod/mass.py, with its license): BSD 3-Clause, Copyright (c) 2026, The Pioneer Robotics Developers. https://github.com/FRC1076/cad2yaps
 Pyodide: Mozilla Public License 2.0, https://github.com/pyodide/pyodide/blob/main/LICENSE
 trimesh and fast-simplification: MIT License
 The fonts Lexend and Prompt: SIL Open Font License 1.1, in fonts/

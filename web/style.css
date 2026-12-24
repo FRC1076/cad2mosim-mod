@@ -1,7 +1,8 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 /* What only cad2mosim-mod needs. The shared look is cad2ascope's theme.css, which scripts/build-web.py adds. */
 .foot p { flex: 1 1 100%; }
-h1 { font-size: clamp(68px, 11vw, 132px); }
+.cover .words { container-type: inline-size; } /* so that the title's size follows its column */
+h1 { font-size: min(18.6cqw, 124px); white-space: nowrap; }
 .panel #triangles {
   width: 100%; border-bottom: 10px solid var(--dark-ink); appearance: textfield;
   font: 600 clamp(44px, 5.4vw, 72px) / 1.3 var(--display); letter-spacing: -0.04em;

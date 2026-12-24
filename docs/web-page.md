@@ -4,9 +4,11 @@ The page does what the command does, inside the browser. Your CAD is never uploa
 
 1. Drop the export zip on the page.
 2. **Check what moves** shows each joint's name, axis and limits. If one is missing or wrong, fix it in Onshape and export again.
-3. Name the robot, and change the number of triangles if you need to.
+3. Name the robot, enter its real weight if you know it, and change the number of triangles if you need to.
 4. Click **Build the model**. A full robot can take a minute or two. Keep the tab open.
 5. Download the zip. It holds the `.fbx` model, `MECHANISMS.md`, `mechanisms.json` and a `README.txt` with the steps for MoSim's project.
+
+If the page can't use your file, it says why under the file box. Choose another file there; you don't need to reload. The result names any subassembly that Onshape's export misplaced, and any parts that weigh almost nothing.
 
 ## Run it yourself
 

@@ -1,4 +1,4 @@
-# Findings (2026-12-22)
+# Findings (2026-12-23)
 
 ## What MoSim's docs ask for
 
@@ -21,6 +21,9 @@ From docs.mosimulator.com, read 2026-12-22:
 - **Parts under 30 mm** are joined into one `small_parts` object per mechanism, to save draw calls. Screws, nuts and washers are left out by cad2ascope's starter settings.
 - **Each part's origin is its middle,** so a wheel turns about its own center.
 
+- **Weights** come from the CAD unless `--robot-mass` gives the real one. Then the missing mass goes into the parts with no material, by their volume, the same way cad2yaps does it. If there are no such parts, or the robot is lighter than its CAD, every weight changes by the same percentage. Centers of mass don't move. The `.fbx` is the same either way.
+- **cad2ascope's warnings** sometimes name files that only its own command writes, such as preview images. `convert.py` rewords those. Check `REWORDED` there when the pin changes.
+
 ## Checked
 
 - The tests read the `.fbx` back with a separate reader and move each kind of joint: turning, sliding, a turret, and one riding on another. Every part lands where the CAD's own motion puts it.
@@ -32,10 +35,12 @@ From docs.mosimulator.com, read 2026-12-22:
   - All 457 material slots use `Universal Render Pipeline/Lit` and show the CAD's colors. See-through parts stay see-through.
   - All 12 mechanisms work on physics joints set up the way the Generic Joints page describes, driven together partway into their limits. Each reached its target within 0.03 degrees or 0.01 inch, and stayed within 0.3 mm of its axis. The motor signs are the ones their `GenericJoint` uses, so positive targets go the way `MECHANISMS.md` says.
   - Unity shows 295 fewer triangles than the file holds. Those have no area, and Unity drops them.
-- **FIRST's 2026 Kitbot** (2026-12-23, with `ascope_origin` added): Onshape's export misplaces its six wheels and its gearboxes. cad2ascope 0.7.2 puts them back. The model went from 0.46 m below the floor to 3 mm below it, and from 1.29 m wide to 0.84 m. This was measured in the `.fbx`, not in Unity.
+- **FIRST's 2026 Kitbot** (2026-12-23, with `ascope_origin` added): Onshape's export misplaces its six wheels and its gearboxes. cad2ascope 0.7.2 puts them back. The model went from 0.46 m below the floor to 3 mm below it, and from 1.29 m wide to 0.84 m. In Unity 2023.2.22f1, all 244 objects of the repaired model match the file.
+- **The Kitbot's weight:** its CAD adds up to only 5.9 kg (13 lb), because the bumpers, battery, motors and most plates have no material. With `--robot-mass 50`, the weights add up to 50 kg.
 - **From cad2ascope 0.7.0 to 0.7.2:** the test robot, the Demo Robot and FIRST's 2025 Kitbot convert to exactly the same `.fbx`.
 
 ## Not checked yet
 
+- How a robot drives in MoSim with weights shared out by `--robot-mass`.
 - Their own `GenericJoint` component in Play mode. Our test drove Unity's joints directly, with gravity off and made-up weights.
 - Their collider and roller tools on our parts, a finished robot with their drivetrain, and frame rate in the game.

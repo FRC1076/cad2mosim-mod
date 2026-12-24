@@ -32,6 +32,7 @@ Status: **early.** See [docs/findings.md](docs/findings.md) for what has been ch
 | `--name` | The robot's name in Unity |
 | `--config` | This robot's cad2ascope config file, for example to leave parts out |
 | `--triangles` | About how many triangles to allow. MoSim's docs say to stay under 1 million |
+| `--robot-mass KG` | The robot's real mass in kilograms. Use it when parts have no material in Onshape, because those parts weigh almost nothing in the export. The missing mass goes into those parts, by their size |
 
 It writes three files:
 
@@ -40,6 +41,8 @@ It writes three files:
 - `mechanisms.json`: the same numbers, plus pivot positions and centers of mass
 
 Some Onshape exports put whole subassemblies, such as wheels or a gearbox, in the wrong place. The converter moves them back and names them in a warning. You don't need to change anything in Onshape, but look at those parts in the finished model.
+
+CAD weights are often far too low. The command names the parts that weigh almost nothing. Weigh the robot, with its battery and bumpers if the CAD has them, and pass `--robot-mass`. For pounds, divide by 2.205. If every part has a material, or the robot weighs less than its CAD, all the weights change by the same percentage instead. Centers of mass stay where the CAD puts them.
 
 ## Bring it into MoSim's project
 
@@ -53,7 +56,7 @@ The model holds your team's CAD. Don't commit it here. Publishing a mod shares i
 
 ## License
 
-GPL-3.0, carried over from cad2mosim. The model files it writes are yours. cad2ascope is BSD-3.
+GPL-3.0, carried over from cad2mosim. The model files it writes are yours. cad2ascope is BSD-3, and so is the code in `mass.py` that came from [cad2yaps](https://github.com/FRC1076/cad2yaps).
 
 ## AI assistance
 

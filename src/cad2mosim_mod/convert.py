@@ -24,6 +24,7 @@ import json
 import math
 import re
 import tempfile
+import zlib
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 
@@ -32,7 +33,7 @@ from cad2ascope import __version__ as ascope_version
 from cad2ascope.build import read_model
 from cad2ascope.config import load_config
 from cad2ascope.errors import CadError
-from cad2ascope.export import load_export
+from cad2ascope.export import Export, load_export
 from cad2ascope.inspect_cmd import init_text
 from cad2ascope.mass import group_masses, set_masses
 from cad2ascope.meshes import GroupMesh, Part, place_groups
@@ -40,13 +41,21 @@ from cad2ascope.reduce import reduce_groups
 
 from cad2mosim_mod import __version__
 from cad2mosim_mod.fbx import Mesh, Node, Surface, write
+from cad2mosim_mod.mass import KG_TO_LB, check_robot_mass, set_robot_mass, weightless, weightless_note
 
 # WPILib (+X front, +Y left, +Z up, right-handed) -> Unity (+X right, +Y up, +Z front, left-handed).
 TO_UNITY = np.array([[0, -1, 0, 0], [0, 0, 1, 0], [1, 0, 0, 0], [0, 0, 0, 1]], dtype=float)
 SMALL_PART_M = 0.030  # parts smaller than this in every direction are joined into one object per mechanism
 VERTICAL_DEGREES = 1.0
 METERS_TO_INCHES = 1 / 0.0254
-KG_TO_LB = 1 / 0.45359237
+MOVED_BACK = "in the wrong place"  # in cad2ascope's warning about subassemblies that Onshape's export misplaced
+# cad2ascope's warnings point at files that only its own command writes. What to say here instead.
+REWORDED = {
+    "in the preview images": "in the finished model",
+    "; the previews and the sweep log use them to show how far the mechanism moves.": ", or you will have to measure them.",
+    " The full list is in manifest.json under frozen_joints.": "",
+    " (manifest.json lists the largest parts)": "",
+}
 
 
 @dataclass
@@ -74,6 +83,8 @@ class Result:
     triangles: int
     warnings: list[str] = field(default_factory=list)
     tree: Node | None = None  # what the model file holds
+    weightless: list[str] = field(default_factory=list)  # parts that weigh almost nothing in the export
+    mass_note: str = ""  # how the robot's real mass was shared out, if it was given
 
 
 def safe_name(text: str) -> str:
@@ -225,11 +236,37 @@ def _round(values, digits: int = 4) -> list[float]:
     return [round(float(v), digits) + 0.0 for v in values]
 
 
+def open_export(path: Path) -> Export:
+    """cad2ascope's ``load_export``, with a message for the kinds of damaged zip it lets through."""
+    try:
+        return load_export(path)
+    except (zlib.error, EOFError, UnicodeDecodeError):
+        raise CadError(f"{path.name} is damaged. Download the export again from Onshape.") from None
+    except (RuntimeError, NotImplementedError):  # what zipfile raises for a password or an unknown compression
+        raise CadError(f"{path.name} can't be unzipped. Use the zip exactly as Onshape downloaded it.") from None
+
+
+def reword(warning: str) -> str:
+    for theirs, ours in REWORDED.items():
+        warning = warning.replace(theirs, ours)
+    return warning
+
+
 def convert(
-    export_path: Path, out: Path, name: str = "", config: Path | None = None, triangles: int | None = None
+    export_path: Path,
+    out: Path,
+    name: str = "",
+    config: Path | None = None,
+    triangles: int | None = None,
+    robot_mass: float | None = None,
 ) -> Result:
-    """Write ``out``/<name>.fbx, mechanisms.json and MECHANISMS.md. Raises CadError for what a student must fix."""
-    with tempfile.TemporaryDirectory() as tmp, load_export(export_path) as export:
+    """Write ``out``/<name>.fbx, mechanisms.json and MECHANISMS.md. Raises CadError for what a student must fix.
+
+    ``robot_mass`` is the robot's real mass in kg. Without it, the weights are the CAD's.
+    """
+    if robot_mass is not None:
+        check_robot_mass(robot_mass)
+    with tempfile.TemporaryDirectory() as tmp, open_export(export_path) as export:
         if config is None:
             config = Path(tmp) / "advantagescope.yaml"
             config.write_text(init_text(export.robot, name=name.strip() or None), encoding="utf-8")
@@ -238,6 +275,9 @@ def convert(
         robot = read_model(export, cfg)  # puts misplaced subassemblies back, and warns about them
         groups = place_groups(robot, export)
         masses = group_masses(robot, export, set_masses(cfg.mass))
+        own_names = object_names(robot.components)
+        light = weightless(masses)
+        mass_note = "" if robot_mass is None else set_robot_mass(masses, ["Drive", *own_names], robot_mass)
         mesh_cfg = cfg.mesh
         if triangles:
             mesh_cfg = replace(mesh_cfg, triangle_budget=triangles)
@@ -250,7 +290,7 @@ def convert(
     movers: list[Node] = []
     placements: list[np.ndarray] = []
     mechanisms = []
-    for i, (c, own) in enumerate(zip(robot.components, object_names(robot.components), strict=True)):
+    for i, (c, own) in enumerate(zip(robot.components, own_names, strict=True)):
         placed, axis, sign = pivot(c)
         model = builder.model(parts[i + 1], np.linalg.inv(placed))
         mover = Node(own, children=[model])
@@ -291,7 +331,7 @@ def convert(
         "mass_lb": round(base_mass.mass * KG_TO_LB, 2),
         "center_of_mass_m": None if base_mass.center is None else _round((TO_UNITY @ [*base_mass.center, 1.0])[:3]),
     }
-    warnings = [w for w in robot.warnings if not w.startswith("Camera ") and "photonvision" not in w]
+    warnings = [reword(w) for w in robot.warnings if not w.startswith("Camera ") and "photonvision" not in w]
     result = Result(
         name,
         model_path,
@@ -301,6 +341,8 @@ def convert(
         drive_info["triangles"] + sum(m.triangles for m in mechanisms),
         warnings,
         root,
+        light,
+        mass_note,
     )
     sheet = {
         "cad2mosim_mod": __version__,
@@ -310,6 +352,8 @@ def convert(
         "drive": drive_info,
         "mechanisms": [m.__dict__ for m in mechanisms],
     }
+    if robot_mass is not None:
+        sheet["robot_mass_kg"] = robot_mass
     (out / "mechanisms.json").write_text(json.dumps(sheet, indent=2) + "\n", encoding="utf-8", newline="\n")
     (out / "MECHANISMS.md").write_text(describe(result), encoding="utf-8", newline="\n")
     return result
@@ -322,7 +366,7 @@ def describe(r: Result) -> str:
         "",
         f"`{r.model.name}` has {r.parts} objects and {r.triangles:,} triangles. Its origin is the robot's center, on the floor.",
         "",
-        "| Object | Rides on | Motion | Limits from the exported pose | CAD weight |",
+        f"| Object | Rides on | Motion | Limits from the exported pose | {'Weight' if r.mass_note else 'CAD weight'} |",
         "| --- | --- | --- | --- | --- |",
         f"| `Drive` | | doesn't move | | {r.drive['mass_lb']:.1f} lb |",
     ]
@@ -331,14 +375,21 @@ def describe(r: Result) -> str:
         limits = "none set" if m.limits is None else f"{m.limits[0]:g} to {m.limits[1]:g} {unit}"
         verb = "slides along" if m.motion == "slides" else "turns about"
         lines.append(f"| `{m.name}` | `{m.parent}` | {verb} its {m.axis} | {limits} | {m.mass_lb:.1f} lb |")
+    from_cad = "Weights are from the CAD, so parts with no material in Onshape count for almost nothing."
     lines += [
         "",
         "Each object sits inside `<name>_pivot`, which holds its place. Move the object itself, never the pivot. "
         "At 0 it is where Onshape had it when you exported.",
         "",
-        "Weights are from the CAD, so parts with no material in Onshape count for almost nothing. "
-        "`mechanisms.json` has the same numbers, plus pivot positions and centers of mass.",
+        f"{r.mass_note or from_cad} `mechanisms.json` has the same numbers, plus pivot positions and centers of mass.",
     ]
+    if r.mass_note and r.weightless:
+        lines += [
+            "",
+            "## Parts that weigh almost nothing in the export",
+            "",
+            f"The biggest first: {', '.join(r.weightless)}.",
+        ]
     if r.warnings:
         lines += ["", "## Notes about the CAD", "", *(f"- {w}" for w in r.warnings)]
     return "\n".join(lines) + "\n"
@@ -353,13 +404,19 @@ def cli(argv: list[str] | None = None) -> int:
     ap.add_argument("--name", default="", help="the robot's name (default: the name in the export)")
     ap.add_argument("--config", type=Path, help="this robot's cad2ascope config, if it has one")
     ap.add_argument("--triangles", type=int, help="about how many triangles to allow (default: 300,000)")
+    ap.add_argument(
+        "--robot-mass", type=float, metavar="KG", help="the robot's real mass in kg, if the CAD's total is wrong"
+    )
     args = ap.parse_args(argv)
     try:
-        r = convert(args.export, args.out, args.name, args.config, args.triangles)
+        r = convert(args.export, args.out, args.name, args.config, args.triangles, args.robot_mass)
     except CadError as e:
         print(e)
         return 2
     print((args.out / "MECHANISMS.md").read_text(encoding="utf-8"))
+    if r.weightless and args.robot_mass is None:
+        how = "Weigh the robot and pass --robot-mass, or give the parts materials in Onshape."
+        print(weightless_note(r.weightless, how) + "\n")
     print(f"Wrote {r.model} ({r.model.stat().st_size / 1e6:.1f} MB)")
     return 0
 

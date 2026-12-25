@@ -25,8 +25,14 @@ jobs:
       - run: uv sync --locked
       - run: uv run ruff check .
       - run: uv run ruff format --check .
+      # It depends only on the cad2ascope release that pyproject.toml pins.
+      - name: Cache the compiled fast-simplification wheel
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/fs
+          key: fs-wheel-${{ hashFiles('pyproject.toml') }}
       - name: Build the site
-        run: uv run python scripts/build-web.py
+        run: uv run python scripts/build-web.py --fs-dir "$RUNNER_TEMP/fs"
       - name: Test, including the built site
         run: uv run pytest
         env:

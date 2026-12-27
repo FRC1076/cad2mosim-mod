@@ -30,6 +30,8 @@ Open <http://localhost:8770>. Opening `index.html` as a file doesn't work, becau
 
 GitHub Pages serves the site. A maintainer turns it on once, under **Settings > Pages > Source: GitHub Actions**. Then run **Actions > Web page > Run workflow** on `main`. It builds the site, tests it, and publishes it to `https://frc1076.github.io/cad2mosim-mod/`. Nothing is published until someone runs it.
 
+The same run also publishes to Cloudflare Pages, for school networks that block github.io. That part needs two repository secrets, `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`, and is skipped without them. [cad2ascope's steps](https://github.com/FRC1076/cad2ascope/blob/main/docs/maintainers/cloudflare-secrets.md) show how to make them.
+
 ## Change it
 
 - The look that the cad2 tools share, `theme.css`, `tokens.css` and `fonts/`, comes from cad2ascope at the tag pinned in `pyproject.toml`. What only this page needs is in `web/style.css`.

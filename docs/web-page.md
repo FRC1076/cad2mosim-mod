@@ -33,7 +33,7 @@ GitHub Pages serves the site. A maintainer turns it on once, under **Settings > 
 ## Change it
 
 - The look that the cad2 tools share, `theme.css`, `tokens.css` and `fonts/`, comes from cad2ascope at the tag pinned in `pyproject.toml`. What only this page needs is in `web/style.css`.
-- `web/cover.svg` is placeholder art, drawn by a program. A student's drawing can replace it.
+- `web/cover.svg` and `web/icon.svg` (the icon in browser tabs) are placeholder art, drawn by a program. A student's drawing can replace either one.
 - `web/app.js` is the page, and finds elements by `id`. `web/worker.js` and `web/python.js` run Python and never touch the page.
 - `src/cad2mosim_mod/web.py` is what they call. It draws the picture with a private function of cad2ascope, `_turntable`, so run every test when the pin changes.
 - To see a change without rebuilding, copy the changed file from `web/` into `_site/` and reload.

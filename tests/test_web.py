@@ -165,6 +165,12 @@ def test_the_page_has_everything_its_script_uses():
     assert ids and not [i for i in ids if f'id="{i}"' not in html]
 
 
+def test_the_page_has_its_icon():
+    page = ROOT / "web"
+    assert '<link rel="icon" href="icon.svg">' in (page / "index.html").read_text(encoding="utf-8")
+    assert "<svg " in (page / "icon.svg").read_text(encoding="utf-8")
+
+
 def test_pyodide_builds_the_same_model(sample, tmp_path, work):
     site = os.environ.get("CAD2MOSIM_MOD_SITE")
     if not site:

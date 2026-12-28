@@ -21,7 +21,7 @@ Status: **early.** See [docs/findings.md](docs/findings.md) for what has been ch
 
 1. **Get the robot ready in Onshape.** It needs a mate connector named `ascope_origin` at the center of the frame, on the floor: X (red) to the front, Y (green) to the left, Z (blue) up. Every mate that moves needs a name starting with `j_`, such as `j_arm`, and limits if it has any.
 2. **Export it.** Right-click the assembly's tab and choose **Export**. Pick **URDF**, geometry **GLTF** and resolution **Coarse**. Leave **Export rigid subassemblies as a single link** off.
-3. **Convert it** on the web page (see [docs/web-page.md](docs/web-page.md)) or with this command. For the command, you need [uv](https://docs.astral.sh/uv/). From this folder:
+3. **Convert it** on the web page, https://mosim.cad2tools.org (see [docs/web-page.md](docs/web-page.md)), or with this command. For the command, you need [uv](https://docs.astral.sh/uv/). From this folder:
 
    ```bash
    uv run cad2mosim-mod "export.zip" out/MyRobot --name MyRobot

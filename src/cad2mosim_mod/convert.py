@@ -48,7 +48,7 @@ TO_UNITY = np.array([[0, -1, 0, 0], [0, 0, 1, 0], [1, 0, 0, 0], [0, 0, 0, 1]], d
 SMALL_PART_M = 0.030  # parts smaller than this in every direction are joined into one object per mechanism
 VERTICAL_DEGREES = 1.0
 METERS_TO_INCHES = 1 / 0.0254
-MOVED_BACK = "in the wrong place"  # in cad2ascope's warning about subassemblies that Onshape's export misplaced
+MOVED_BACK = "in the wrong place"  # in cad2ascope's warnings about parts and connectors that Onshape's export misplaced
 # cad2ascope's warnings point at files that only its own command writes. What to say here instead.
 REWORDED = {
     "in the preview images": "in the finished model",
@@ -246,6 +246,15 @@ def open_export(path: Path) -> Export:
         raise CadError(f"{path.name} can't be unzipped. Use the zip exactly as Onshape downloaded it.") from None
 
 
+def only_for_cameras(warning: str) -> bool:
+    """Whether cad2ascope's warning is only about cameras or frames, which aren't in the model. The robot's origin is a
+    mate connector too, and it places everything."""
+    if warning.startswith("Camera ") or "photonvision" in warning:
+        return True
+    moved = MOVED_BACK in warning and "mate connector" in warning and "places the whole robot" not in warning
+    return moved or re.search(r"whether the mate connector (cam|frame)_", warning) is not None
+
+
 def reword(warning: str) -> str:
     for theirs, ours in REWORDED.items():
         warning = warning.replace(theirs, ours)
@@ -331,7 +340,7 @@ def convert(
         "mass_lb": round(base_mass.mass * KG_TO_LB, 2),
         "center_of_mass_m": None if base_mass.center is None else _round((TO_UNITY @ [*base_mass.center, 1.0])[:3]),
     }
-    warnings = [reword(w) for w in robot.warnings if not w.startswith("Camera ") and "photonvision" not in w]
+    warnings = [reword(w) for w in robot.warnings if not only_for_cameras(w)]
     result = Result(
         name,
         model_path,

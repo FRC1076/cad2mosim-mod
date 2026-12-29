@@ -13,7 +13,7 @@ from cad2ascope.mass import GroupMass
 from fbx_reader import read
 from sample_robot import BOXES, write
 
-from cad2mosim_mod.convert import MOVED_BACK, cli, convert
+from cad2mosim_mod.convert import MOVED_BACK, cli, convert, only_for_cameras
 from cad2mosim_mod.mass import KG_TO_LB, weightless
 
 ARM = np.array([-0.01, 0, 0.29])  # the arm's joint in the robot at the exported pose, WPILib axes
@@ -166,6 +166,17 @@ def test_a_subassembly_that_onshape_moved_twice_is_put_back(tmp_path):
     assert points[True].keys() == points[False].keys()
     for path, right in points[False].items():
         assert np.allclose(np.sort(points[True][path], axis=0), np.sort(right, axis=0), atol=1e-5), path
+
+
+def test_warnings_about_cameras_are_left_out_but_not_about_the_origin():
+    """In cad2ascope's own words, so a new release that changes them fails here."""
+    from cad2ascope.connectors import _notes
+
+    unclear = ("cam_front", "bracket", np.eye(4), None)
+    for warning in _notes([("cam_front", 0.4)], [unclear], "ascope_origin"):
+        assert only_for_cameras(warning)
+    (moved, untold) = _notes([("ascope_origin", 0.4)], [("ascope_origin", *unclear[1:])], "ascope_origin")
+    assert MOVED_BACK in moved and not only_for_cameras(moved) and not only_for_cameras(untold)
 
 
 def test_a_warning_never_points_at_a_file_this_tool_does_not_write(tmp_path):

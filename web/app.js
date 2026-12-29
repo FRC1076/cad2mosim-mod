@@ -44,6 +44,8 @@ function ask(cmd, fields = {}, stage = () => {}) {
 
 // ---- the page ----
 let exportFile = null;
+let sample = false; // whether it is the sample robot
+const count = (what, ...about) => window.cad2Count?.[what](...about); // count.js
 let configText = "";
 let looked = false; // whether the table shows the export that is chosen now
 let unread = ""; // which file to change, when the ones chosen now could not be read
@@ -153,6 +155,7 @@ async function lookAtExport(box) {
     if (robot && joints !== robot && $("mass").value === settled) $("mass").value = ""; // it was the last robot's weight
     robot = joints;
     looked = true;
+    count("listed");
     $("joints").hidden = false;
     $("inspect-status").hidden = true;
   } catch (e) {
@@ -160,6 +163,7 @@ async function lookAtExport(box) {
     unread = box === $("drop") ? "export zip" : "config";
     $("inspect-status").textContent = "The joints could not be read.";
     showFileError(e, box);
+    count("unreadable", e.message);
   } finally {
     refresh();
   }
@@ -167,6 +171,7 @@ async function lookAtExport(box) {
 
 async function build() {
   $("error").hidden = true;
+  count("started", sample);
   let timer = null;
   try {
     if (!$("triangles").value || !$("triangles").validity.valid) throw new Error("The number of triangles must be a whole number from 10,000 to 1,000,000.");
@@ -189,10 +194,12 @@ async function build() {
     timer = setInterval(() => ($("elapsed").textContent = `${Math.round((Date.now() - start) / 1000)} s. A full robot can take a minute or two.`), 1000);
     const zip = await bytes(exportFile);
     showResult(await ask("build", { zip, zipName: exportFile.name, options }, (text) => ($("stage").textContent = text)));
+    count("finished", sample, (Date.now() - start) / 1000, exportFile.size);
   } catch (e) {
     $("build").hidden = false;
     $("back").hidden = !urls.length; // the last result is still there
     showError(e);
+    count("failed", e.message);
   } finally {
     clearInterval(timer);
     busy = false;
@@ -252,8 +259,10 @@ $("back").onclick = () => {
   $("result-title").focus({ preventScroll: true });
 };
 
-function choose(file) {
+function choose(file, isSample = false) {
   exportFile = file;
+  sample = isSample;
+  if (file) count("file");
   $("name").value = file ? file.name.replace(/\.zip$/i, "").slice(0, 60) : "";
   $("drop").classList.toggle("has-file", !!file);
   $("drop-text").textContent = file ? `${file.name}, ${Math.max(0.1, file.size / 1e6).toFixed(1)} MB` : "Drop the export zip here, or choose it";
@@ -266,7 +275,7 @@ $("sample").onclick = async () => {
     const r = await fetch("sample.zip");
     if (!r.ok) throw new Error("The sample robot could not be downloaded. Check the network, then try again.");
     $("zip-file").value = "";
-    choose(new File([await r.blob()], "sample.zip"));
+    choose(new File([await r.blob()], "sample.zip"), true);
   } catch (e) {
     showFileError(e, $("drop"));
   }
@@ -284,6 +293,9 @@ $("config-clear").onclick = () => {
   lookAtExport($("drop"));
 };
 $("build").onclick = build;
+$("download").addEventListener("click", () => count("used", "model"));
+for (const a of document.querySelectorAll('#result a[href*="mosimulator.com"]')) a.addEventListener("click", () => count("used", "guide"));
+for (const a of document.querySelectorAll("nav a")) a.addEventListener("click", () => count("used", "other-tool"));
 
 fetch("site-info.json").then((r) => r.json()).then((info) => {
   $("version").textContent = `cad2mosim-mod ${info["cad2mosim-mod"]} (${info.commit}).`;

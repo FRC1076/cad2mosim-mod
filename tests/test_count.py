@@ -117,7 +117,7 @@ def test_a_build_sends_only_fixed_words():
         # Not "no-referrer": browsers then hide which site it is from, and the counter refuses it.
         assert message["referrer"] == "strict-origin"
         assert message["tool"] == "mosim"
-    assert page["scripts"] == ["https://static.cloudflareinsights.com/beacon.min.js"]
+    assert page["scripts"] == [["https://static.cloudflareinsights.com/beacon.min.js", "/cdn-cgi/rum"]]
     assert page["saved"] == []
 
 

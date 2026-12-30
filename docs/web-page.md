@@ -28,7 +28,7 @@ Open <http://localhost:8770>. Opening `index.html` as a file doesn't work, becau
 
 ## Publish it (maintainers)
 
-GitHub Pages serves the site. A maintainer turns it on once, under **Settings > Pages > Source: GitHub Actions**. Then run **Actions > Web page > Run workflow** on `main`. It builds the site, tests it, and publishes it to `https://frc1076.github.io/cad2mosim-mod/`. Nothing is published until someone runs it.
+GitHub Pages serves the site. A maintainer turns it on once, under **Settings > Pages > Source: GitHub Actions**. Then run **Actions > Web page > Run workflow** on `main`. It builds the site, tests it, and publishes it to `https://frc1076.github.io/cad2mosim-mod/`. Nothing is published until someone runs it. The repo behind https://mosim.cad2tools.org then picks up the new page by itself, usually within the day.
 
 ## Change it
 

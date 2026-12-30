@@ -58,7 +58,7 @@ The model holds your team's CAD. Don't commit it here. Publishing a mod shares i
 
 ## License
 
-GPL-3.0, carried over from cad2mosim. The model files it writes are yours. cad2ascope is BSD-3, and so is the code in `mass.py` that came from [cad2yaps](https://github.com/FRC1076/cad2yaps).
+GPL-3.0, carried over from cad2mosim. The model files it writes are yours. cad2ascope is BSD-3, and so is part of `mass.py`, which has its own license at the top.
 
 ## AI assistance
 

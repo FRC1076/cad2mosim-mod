@@ -21,7 +21,7 @@ From docs.mosimulator.com, read 2026-12-22:
 - **Parts under 30 mm** are joined into one `small_parts` object per mechanism, to save draw calls. Screws, nuts and washers are left out by cad2ascope's starter settings.
 - **Each part's origin is its middle,** so a wheel turns about its own center.
 
-- **Weights** come from the CAD unless `--robot-mass` gives the real one. Then the missing mass goes into the parts with no material, by their volume, the same way cad2yaps does it. If there are no such parts, or the robot is lighter than its CAD, every weight changes by the same percentage. Centers of mass don't move. The `.fbx` is the same either way.
+- **Weights** come from the CAD unless `--robot-mass` gives the real one. Then the missing mass goes into the parts with no material, by their volume. If there are no such parts, or the robot is lighter than its CAD, every weight changes by the same percentage. Centers of mass don't move. The `.fbx` is the same either way.
 - **cad2ascope's warnings** sometimes name files that only its own command writes, such as preview images. `convert.py` rewords those. Check `REWORDED` there when the pin changes.
 
 ## Checked

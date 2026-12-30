@@ -6,7 +6,7 @@ It reads the zip Onshape exports and writes model files only: no Unity scripts, 
 
 It does the parts of [model prep](https://docs.mosimulator.com/modding/getting-started/model-prep) and [robot setup](https://docs.mosimulator.com/modding/getting-started/initialsetup) that are the same work for every robot:
 
-- reduces the CAD to about 300,000 triangles, with no Blender
+- reduces the CAD to about 500,000 triangles, with no Blender
 - sorts the parts into `Drive` and one object per mechanism, each with a `Model` inside
 - puts each mechanism's pivot on its joint, with the axis MoSim's docs ask for: X for arms, Y for elevators and turrets
 - keeps mechanisms nested, so an elevator on an arm moves with the arm

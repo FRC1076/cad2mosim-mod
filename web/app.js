@@ -295,7 +295,7 @@ $("config-clear").onclick = () => {
 $("build").onclick = build;
 $("download").addEventListener("click", () => count("used", "model"));
 for (const a of document.querySelectorAll('#result a[href*="mosimulator.com"]')) a.addEventListener("click", () => count("used", "guide"));
-for (const a of document.querySelectorAll("nav a")) a.addEventListener("click", () => count("used", "other-tool"));
+for (const a of document.querySelectorAll('nav a:not([href="https://cad2tools.org"])')) a.addEventListener("click", () => count("used", "other-tool"));
 
 fetch("site-info.json").then((r) => r.json()).then((info) => {
   $("version").textContent = `cad2mosim-mod ${info["cad2mosim-mod"]} (${info.commit}).`;

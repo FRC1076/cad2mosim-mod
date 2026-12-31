@@ -39,8 +39,22 @@ From docs.mosimulator.com, read 2026-12-22:
 - **The Kitbot's weight:** its CAD adds up to only 5.9 kg (13 lb), because the bumpers, battery, motors and most plates have no material. With `--robot-mass 50`, the weights add up to 50 kg.
 - **From cad2ascope 0.7.0 to 0.7.2:** the test robot, the Demo Robot and FIRST's 2025 Kitbot convert to exactly the same `.fbx`.
 
+- **The Demo Robot at 500,000 triangles, driven in MoSim's project** (2026-12-30, their Reefscape field, on an Apple M5 MacBook with cad2ascope 0.10.1):
+  - All 225 objects arrive at scale 1, and all 12 mechanisms pass `tests/unity/ModelCheck.cs`. The file holds 499,747 triangles. Unity shows 862 fewer.
+  - On their own swerve drivetrain and `GenericJoint` component, with box colliders, it drove forward, back and sideways and turned both ways. The arm, elevator and climber moved at the same time and reached their targets. Four runs agreed, with no errors. Private scripts set it up and pressed the keys; nobody drove it by hand.
+  - **Frame rate:** 500,000 and 300,000 triangles run equally fast. These are averages of four runs each in Unity's editor, at 1920 by 1080:
+
+    | | 500,000 | 300,000 |
+    | --- | --- | --- |
+    | Standing still | 124.5 fps | 125.2 fps |
+    | Driving, arm moving | 117.2 fps | 117.0 fps |
+
+    Runs of the same size differed by up to 11 fps. While driving, the slowest 1% of frames ran at about 20 fps at both sizes.
+  - At 300,000, the arm's tube shows creases up close. At 500,000 it looks flat. The swerve modules look blocky at both.
+  - The wheels sat about 24 mm into the carpet. About 7 mm comes from simplifying the wheels. The rest is the height of the drivetrain's wheels in our setup, not the model.
+
 ## Not checked yet
 
 - How a robot drives in MoSim with weights shared out by `--robot-mass`.
-- Their own `GenericJoint` component in Play mode. Our test drove Unity's joints directly, with gravity off and made-up weights.
-- Their collider and roller tools on our parts, a finished robot with their drivetrain, and frame rate in the game.
+- Their collider and roller tools on our parts.
+- Frame rate on a slower computer, on Windows, with more than one robot, or in the finished game instead of Unity's editor.

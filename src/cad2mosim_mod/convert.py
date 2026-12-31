@@ -415,7 +415,7 @@ def cli(argv: list[str] | None = None) -> int:
     ap.add_argument("out", type=Path, help="the folder to write")
     ap.add_argument("--name", default="", help="the robot's name (default: the name in the export)")
     ap.add_argument("--config", type=Path, help="this robot's cad2ascope config, if it has one")
-    ap.add_argument("--triangles", type=int, help="about how many triangles to allow (default: 300,000)")
+    ap.add_argument("--triangles", type=int, help="about how many triangles to allow (default: 500,000)")
     ap.add_argument(
         "--robot-mass", type=float, metavar="KG", help="the robot's real mass in kg, if the CAD's total is wrong"
     )
